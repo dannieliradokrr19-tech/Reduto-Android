@@ -30,8 +30,8 @@
 
     <application
         android:label="@string/app_name"
-        android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher_round"
+        android:icon="@drawable/reduto_app_icon"
+        android:roundIcon="@drawable/reduto_app_icon"
         android:theme="@style/Theme.SAMPLauncher.NoActionBar"
         
         android:usesCleartextTraffic="true"
