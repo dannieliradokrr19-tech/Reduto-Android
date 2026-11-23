@@ -1,0 +1,62 @@
+name: CEF package diagnostics
+
+on:
+  push:
+    paths:
+      - 'cef-package/**'
+      - '.github/workflows/cef-package-diagnostic.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install inspection tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y file unzip binutils
+
+      - name: Inspect CEF package
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "=== Uploaded files ==="
+          ls -lh cef-package
+          echo
+
+          echo "=== AAR archive contents ==="
+          unzip -l cef-package/sampmobilecef-1.0.0-release.aar
+          mkdir -p /tmp/cef-aar
+          unzip -q cef-package/sampmobilecef-1.0.0-release.aar -d /tmp/cef-aar
+
+          echo
+          echo "=== AAR native libraries and architectures ==="
+          find /tmp/cef-aar -type f \( -name '*.so' -o -name '*.jar' \) -print
+          while IFS= read -r lib; do
+            [ -n "$lib" ] || continue
+            file "$lib"
+          done < <(find /tmp/cef-aar -type f -name '*.so')
+
+          echo
+          echo "=== Static library members ==="
+          ar t cef-package/libSAMPMobileCef.a
+
+          mkdir -p /tmp/cef-static
+          cd /tmp/cef-static
+          ar x "$GITHUB_WORKSPACE/cef-package/libSAMPMobileCef.a"
+
+          echo
+          echo "=== Static library object architectures ==="
+          for obj in *.o; do
+            [ -f "$obj" ] || continue
+            echo "--- $obj ---"
+            file "$obj"
+            readelf -h "$obj" | grep -E 'Class:|Machine:'
+          done
