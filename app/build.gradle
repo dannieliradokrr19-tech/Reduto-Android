@@ -36,6 +36,15 @@ android {
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        release {
+            storeFile file(System.getenv("REDUTO_KEYSTORE_PATH"))
+            storePassword System.getenv("REDUTO_STORE_PASSWORD")
+            keyAlias "reduto"
+            keyPassword System.getenv("REDUTO_KEY_PASSWORD")
+        }
+    }
+
     packagingOptions {
         jniLibs {
             excludes += ['META-INF/*']
@@ -65,6 +74,7 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         release {
+            signingConfig signingConfigs.release
             firebaseCrashlytics {
                 nativeSymbolUploadEnabled true
                 strippedNativeLibsDir 'build/intermediates/stripped_native_libs/release/out/lib'

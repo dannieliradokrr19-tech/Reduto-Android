@@ -43,12 +43,24 @@ jobs:
             "ndk;26.2.11394342" \
             "cmake;3.22.1"
 
-      - name: Compilar Release
+      - name: Preparar assinatura
+        env:
+          REDUTO_KEYSTORE_BASE64: ${{ secrets.REDUTO_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$REDUTO_KEYSTORE_BASE64"
+          printf '%s' "$REDUTO_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/reduto-release.jks"
+          test -s "$RUNNER_TEMP/reduto-release.jks"
+          echo "REDUTO_KEYSTORE_PATH=$RUNNER_TEMP/reduto-release.jks" >> "$GITHUB_ENV"
+
+      - name: Compilar Release assinado
+        env:
+          REDUTO_STORE_PASSWORD: ${{ secrets.REDUTO_STORE_PASSWORD }}
+          REDUTO_KEY_PASSWORD: ${{ secrets.REDUTO_KEY_PASSWORD }}
         run: ./gradlew assembleRelease --stacktrace
 
       - name: Salvar APK
         uses: actions/upload-artifact@v4
         with:
-          name: Reduto-Android-Release
-          path: app/build/outputs/apk/release/*.apk
+          name: Reduto-Android-Release-Assinado
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
