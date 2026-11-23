@@ -16,6 +16,7 @@ import com.google.firebase.crashlytics.FirebaseCrashlytics;
 import com.nexion.online.ui.CustomKeyboard;
 import com.nexion.online.ui.LoadingScreen;
 import com.nexion.online.ui.dialog.DialogManager;
+import com.samp.cef.CefClientManager;
 
 
 // @Obfuscate // This line is commented out to prevent method renaming/removal
@@ -30,6 +31,7 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
 
     private LoadingScreen mLoadingScreen;
     private boolean mMusicStarted = false;
+    private CefClientManager mCefClientManager;
 
 
 
@@ -319,6 +321,9 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
 
         try {
             initializeSAMP();
+            mCefClientManager = new CefClientManager(this);
+            mCefClientManager.attach();
+            nativeInitializeCef();
         } catch (UnsatisfiedLinkError e5) {
             Log.e(TAG, e5.getMessage());
         }
@@ -328,6 +333,7 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
     }
 
     private native void initializeSAMP();
+    private native void nativeInitializeCef();
 
 
 
