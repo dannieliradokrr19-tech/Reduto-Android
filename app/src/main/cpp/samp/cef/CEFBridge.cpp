@@ -1,4 +1,5 @@
 #include "CEFBridge.h"
+#include "../vendor/raknet/NetworkTypes.h"
 #include <jni.h>
 #include <string>
 #include <vector>
