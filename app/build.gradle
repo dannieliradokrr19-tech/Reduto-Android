@@ -38,7 +38,12 @@ android {
 
     signingConfigs {
         release {
-            storeFile file(System.getenv("REDUTO_KEYSTORE_PATH"))
+            // A chave de produção só é configurada quando o ambiente fornece o arquivo.
+            // Isso permite compilar variantes debug/CI sem expor nem exigir o keystore.
+            def releaseKeystorePath = System.getenv("REDUTO_KEYSTORE_PATH")
+            if (releaseKeystorePath) {
+                storeFile file(releaseKeystorePath)
+            }
             storePassword System.getenv("REDUTO_STORE_PASSWORD")
             keyAlias "reduto"
             keyPassword System.getenv("REDUTO_KEY_PASSWORD")
