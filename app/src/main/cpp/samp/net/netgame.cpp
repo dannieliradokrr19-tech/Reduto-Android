@@ -2,6 +2,7 @@
 #include "../game/game.h"
 #include <atomic>
 #include "netgame.h"
+#include "../cef/CEFBridge.h"
 #include "../gui/gui.h"
 #include "../gui/nexion_minimap.h"
 
