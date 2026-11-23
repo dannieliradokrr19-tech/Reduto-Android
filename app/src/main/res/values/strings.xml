@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Urbano Online</string>
+    <string name="app_name">Volts RP</string>
     <string name="nexion_web_client_id" translatable="false">668087728132-vmod0oieknj1ak930akg0u8vo0mgffrj.apps.googleusercontent.com</string>
     <string name="action_settings">Settings</string>
     <string name="first_fragment_label">First Fragment</string>
