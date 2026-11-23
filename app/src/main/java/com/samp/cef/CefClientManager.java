@@ -46,7 +46,7 @@ public final class CefClientManager {
                 browser.addJavascriptInterface(new Bridge(),"AndroidCefBridge");
                 browser.setWebChromeClient(new WebChromeClient());
                 browser.setWebViewClient(new WebViewClient(){
-                    @Override public void onPageFinished(WebView v,String u){ v.evaluateJavascript("(function(){window.cef=window.cef||{};window.cef.emit=function(n,d){AndroidCefBridge.sendEvent(String(n),typeof d==='string'?d:JSON.stringify(d||''));};window.cef.on=function(n,f){window.addEventListener(n,function(e){f(e.detail);});};})();",null); }
+                    @Override public void onPageFinished(WebView v,String u){ nativeBrowserInit(true,-1); v.evaluateJavascript("(function(){window.cef=window.cef||{};window.cef.emit=function(n,d){AndroidCefBridge.sendEvent(String(n),typeof d==='string'?d:JSON.stringify(d||''));};window.cef.on=function(n,f){window.addEventListener(n,function(e){f(e.detail);});};})();",null); }
                 });
                 overlay.addView(browser,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
             }
@@ -76,4 +76,5 @@ public final class CefClientManager {
     public static void staticSetBrowserFocus(boolean focus){CefClientManager i=instance;if(i!=null)i.activity.runOnUiThread(()->i.setFocusInternal(focus));}
     public static void staticDispatchServerEvent(String name,String data){CefClientManager i=instance;if(i!=null)i.dispatch(name,data);}
     private static native void nativeSendEvent(String name,String data);
+    private static native void nativeBrowserInit(boolean success,int errorCode);
 }
