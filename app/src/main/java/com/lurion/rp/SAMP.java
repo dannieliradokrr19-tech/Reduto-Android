@@ -353,6 +353,7 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
     public void onResume() {
         Log.i(TAG, "**** onResume");
         super.onResume();
+        if (mCefClientManager != null) mCefClientManager.onResume();
         //mHeightProvider.init(view);
     }
 
@@ -407,6 +408,7 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
     @Override
     public void onPause() {
         Log.i(TAG, "**** onPause");
+        if (mCefClientManager != null) mCefClientManager.onPause();
         super.onPause();
     }
 
@@ -421,6 +423,10 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
         Log.i(TAG, "**** onDestroy");
         if (mLoadingScreen != null) {
             mLoadingScreen.releaseMusic();
+        }
+        if (mCefClientManager != null) {
+            mCefClientManager.release();
+            mCefClientManager = null;
         }
         super.onDestroy();
     }
