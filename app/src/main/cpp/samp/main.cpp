@@ -287,9 +287,15 @@ void DoInitStuff()
             pJavaWrapper->OnNetworkReady();
         }
 
-        //ReadSettingFile();
-
-        pNetGame = new CNetGame("jogar.centralpvp.com", 2467, pSettings->Get().szNickName, pSettings->Get().szPassword);
+        if (pSettings == nullptr) {
+            ReadSettingFile();
+        }
+        if (pSettings == nullptr) {
+            FLog("Error: settings could not be initialized");
+            return;
+        }
+        pNetGame = new CNetGame(pSettings->Get().szHost, pSettings->Get().iPort,
+            pSettings->Get().szNickName, pSettings->Get().szPassword);
         bNetworkInited = true;
 
         FLog("DoInitStuff end");
