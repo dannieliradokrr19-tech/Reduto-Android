@@ -963,15 +963,6 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private boolean IsGameInstalled() {
-        // ============================================================
-        // ⚠️ VERIFICAÇÃO DE CACHE DESATIVADA TEMPORARIAMENTE
-        // O app sempre vai considerar que o jogo está instalado.
-        // Para reativar, descomente o código abaixo e comente o "return true".
-        // ============================================================
-
-        return true; // ← Forçando retorno true (cache bypass)
-
-        /*
         File fteamFile = new File(Api.FTEAM_FILE);
         if (fteamFile.exists() && checkFteamFile(fteamFile)) {
             return true;
@@ -983,8 +974,6 @@ public class MainActivity extends AppCompatActivity {
         }
 
         return false;
-        */
-        // ============================================================
     }
 
     private boolean checkFteamFile(File fteamFile) {
