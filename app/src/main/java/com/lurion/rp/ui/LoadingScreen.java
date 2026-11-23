@@ -417,7 +417,11 @@ public class LoadingScreen {
             // Auto-play loading music from assets
             if (!isPlaying && playlist.length == 0) {
                 try {
-                    playlist = new String[]{"music/loading_bg.opus"};
+                    playlist = new String[]{
+                      "music/loading_bg.opus",
+                      "music/loading_bg2.opus",
+                      "music/loading_bg3.opus"
+                    };
                     currentTrackIndex = 0;
                     playMusic();
                 } catch (Exception e) {
