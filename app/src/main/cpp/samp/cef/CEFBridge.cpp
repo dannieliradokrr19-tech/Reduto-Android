@@ -90,13 +90,26 @@ void CefHandlePacket(Packet* packet) {
     } else if (rpc == 4) {
         callJava([&](JNIEnv* e){ if(g_hide)e->CallStaticVoidMethod(g_manager,g_hide); });
     } else if (rpc == 6) {
-        if (p >= end) return; const bool focused = *p != 0;
+        RakNet::BitStream bits(packet->data, packet->length, false);
+        bits.IgnoreBits(48);
+        bool focused = false;
+        if (!bits.Read(focused)) return;
         callJava([&](JNIEnv* e){ if(g_focus)e->CallStaticVoidMethod(g_manager,g_focus,(jboolean)focused); });
     } else if (rpc == 7) {
         unsigned short nn=0,dn=0; std::string name,data;
         if(!readU16(p,end,nn)||!readString(p,end,nn,name)||!readU16(p,end,dn)||!readString(p,end,dn,data)) return;
         callJava([&](JNIEnv* e){ jstring jn=e->NewStringUTF(name.c_str()), jd=e->NewStringUTF(data.c_str()); if(g_event)e->CallStaticVoidMethod(g_manager,g_event,jn,jd); e->DeleteLocalRef(jn);e->DeleteLocalRef(jd); });
     }
+}
+
+extern "C" JNIEXPORT void JNICALL Java_com_samp_cef_CefClientManager_nativeBrowserInit(JNIEnv*,jclass,jboolean success,jint errorCode) {
+    if (!g_client) return;
+    RakNet::BitStream bits;
+    bits.Write((unsigned short)kPacketId);
+    bits.Write((unsigned int)9);
+    bits.Write((bool)(success == JNI_TRUE));
+    bits.Write((short)errorCode);
+    g_client->Send(&bits, HIGH_PRIORITY, RELIABLE, 0);
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_samp_cef_CefClientManager_nativeSendEvent(JNIEnv* env,jclass,jstring name,jstring data) {
