@@ -746,6 +746,15 @@ public class MainActivity extends AppCompatActivity {
             }
         }
 
+        // Mantém o endereço fixo do servidor Reduto no arquivo lido pelo código nativo.
+        // Atualiza somente host e port, preservando as demais configurações.
+        try {
+            writeIniValue(settingsFile, "client", "host", "179.198.105.167");
+            writeIniValue(settingsFile, "client", "port", "8081");
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
         File serverIniFile = new File(sampDir, "serv.ini");
         if (!serverIniFile.exists()) {
             try {
