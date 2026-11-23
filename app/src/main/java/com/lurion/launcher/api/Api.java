@@ -24,9 +24,9 @@ public class Api {
 
     public static final String TELEGRAM_URL = "https://t.me/priderussiacrmp";
     public static final String VK_URL = "https://vk.com/priderussiacrmp";
-    public static final String DISCORD_URL = "https://discord.gg/gkuGnj7Ssc";
-    public static final String INSTAGRAM_URL = "https://www.instagram.com/nexion.online?igsh=MTI3MjVjcDIxOHJtNA==";
-    public static final String YOUTUBE_URL = "https://www.youtube.com/@nexiononline.oficial";
+    public static final String DISCORD_URL = "https://discord.gg/EfxcKu26aK";
+    public static final String INSTAGRAM_URL = "https://www.instagram.com/voltsrp?cnvx=aTg3MWpiZzdlZGNx";
+    public static final String YOUTUBE_URL = "https://youtube.com/@voltsrp?si=BjrzfBjky0yYYQ-o";
 
     public static final String CLIENT_LOCK_URL = BASE_URL + "/lock.json";
 
