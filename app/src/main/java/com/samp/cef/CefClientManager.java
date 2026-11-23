@@ -46,7 +46,7 @@ public final class CefClientManager {
                 browser.addJavascriptInterface(new Bridge(),"AndroidCefBridge");
                 browser.setWebChromeClient(new WebChromeClient());
                 browser.setWebViewClient(new WebViewClient(){
-                    @Override public void onPageFinished(WebView v,String u){ nativeBrowserInit(true,-1); v.evaluateJavascript("(function(){window.cef=window.cef||{};window.cef.emit=function(n,d){AndroidCefBridge.sendEvent(String(n),typeof d==='string'?d:JSON.stringify(d||''));};window.cef.on=function(n,f){window.addEventListener(n,function(e){f(e.detail);});};})();",null); }
+                    @Override public void onPageFinished(WebView v,String u){ nativeBrowserInit(true,-1); v.evaluateJavascript("(function(){window.cef=window.cef||{};window.cef.emit=function(n,d){AndroidCefBridge.sendEvent(String(n),typeof d==='string'?d:JSON.stringify(d||''));};window.cef.on=function(n,f){window.addEventListener(n,function(e){f(e.detail);});};window.Cef=window.Cef||{};window.Cef.registerEventCallback=function(n,callbackName){window.addEventListener(String(n),function(e){var fn=window[String(callbackName)];if(typeof fn==='function')fn(e.detail);});};window.Cef.sendEvent=function(n,d){AndroidCefBridge.sendEvent(String(n),typeof d==='string'?d:JSON.stringify(d==null?'':d));};})();",null); }
                 });
                 overlay.addView(browser,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
             }
