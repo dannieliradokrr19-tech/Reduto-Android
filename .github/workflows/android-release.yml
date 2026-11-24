@@ -68,7 +68,8 @@ jobs:
         run: |
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | tee "$RUNNER_TEMP/volts-cert.txt"
-          grep -qi '93536eb6b4937e22c3bbd3040ba4d82ba16d034a581e08958a7de827c6bf9f45' "$RUNNER_TEMP/volts-cert.txt"
+          ACTUAL_SHA256="$(sed -n 's/.*certificate SHA-256 digest: //p' "$RUNNER_TEMP/volts-cert.txt" | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          test "$ACTUAL_SHA256" = "93536eb6b4937e22c3bbd3040ba4d82ba16d034a581e08958a7de827c6bf9f45"
       - name: Salvar APK
         uses: actions/upload-artifact@v4
         with:
