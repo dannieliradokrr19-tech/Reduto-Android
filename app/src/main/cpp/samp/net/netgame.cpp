@@ -68,6 +68,7 @@ CNetGame::CNetGame(const char* szHostOrIp, int iPort, const char *szPlayerName, 
 	m_iPort = iPort;
 
 	m_pRakClient = RakNetworkFactory::GetRakClientInterface();
+	CefSetRakClient(m_pRakClient);
 	InitializePools();
 
 	GetPlayerPool()->SetLocalPlayerName(szPlayerName);
@@ -245,6 +246,7 @@ void CNetGame::Process()
 
 void CNetGame::UpdateNetwork()
 {
+	CefSetRakClient(m_pRakClient);
 	bool breakStatus = false;
 	Packet *pkt = nullptr;
 	unsigned char packetIdentifier;
@@ -277,6 +279,7 @@ void CNetGame::UpdateNetwork()
 
             case ID_CONNECTION_REQUEST_ACCEPTED:
                 Packet_ConnectionSucceeded(pkt);
+                CefSendLibraryInit();
                 break;
 
             case ID_FAILED_INITIALIZE_ENCRIPTION:
@@ -330,6 +333,9 @@ void CNetGame::UpdateNetwork()
             }
             case 251:
                 Packet_CustomRPC(pkt);
+                break;
+            case 252:
+                CefHandlePacket(pkt);
                 break;
 
 
