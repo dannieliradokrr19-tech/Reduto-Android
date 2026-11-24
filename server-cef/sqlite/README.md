@@ -6,7 +6,7 @@ O include oficial `omp_database.inc` declara as natives SQLite do open.mp. A API
 
 - `DB_Open("volts.db")` — abre/cria o arquivo dentro de `scriptfiles/`.
 - `DB_Close(db)` — fecha a conexão.
-- `DB_ExecuteQuery(db, query, ...)` — executa SQL; retorna um `DBResult` (0 em falha).
+- `DB_ExecuteQuery(db, query, ...)` — executa SQL (aceita formatação Pawn variádica); retorna um handle `DBResult` (os handles válidos começam em 1). Sempre liberar resultados com `DB_FreeResultSet`.
 - `DB_FreeResultSet(result)` — libera o resultado.
 - `DB_GetRowCount(result)`, `DB_SelectNextRow(result)`.
 - `DB_GetFieldStringByName`, `DB_GetFieldIntByName` e equivalentes por índice.
@@ -18,7 +18,7 @@ Referências oficiais:
 - https://open.mp/docs/scripting/functions/DB_ExecuteQuery
 - https://open.mp/docs/scripting/functions/db_open
 
-**Sobre Databases.so:** a API Pawn documentada é a API SQLite de `omp_database.inc`. O nome de um arquivo de componente da hospedagem, isoladamente, não confirma que ele exporta essas natives. A inicialização real deve ser confirmada no log do servidor e com um teste de compilação/execução usando o include correspondente à versão do servidor.
+**Sobre `Databases.so`:** não encontrei documentação oficial que identifique um componente open.mp com esse nome e que garanta ser a implementação dessas natives. O contrato verificável é o `omp_database.inc` do projeto `omp-stdlib` e as natives SQLite documentadas pelo open.mp. Portanto, não se deve presumir que um arquivo chamado `Databases.so` exporta essa API; confirme com a hospedagem qual componente está carregado e valide um pequeno script de abertura/consulta no servidor. O open.mp documenta `DB_Open` para abrir/criar o arquivo em `scriptfiles/`.
 
 ## Arquivo de banco
 
@@ -40,7 +40,7 @@ Este repositório contém o cliente Android e a preparação CEF em `server-cef/
 
 Não armazenar senha pura. A gamemode precisa usar uma implementação de hash de senha apropriada (preferencialmente Argon2id ou bcrypt, com salt e custo configurável) no servidor. O hash não deve ser calculado nem validado no APK. Não usar SHA-256 simples como substituto de password hashing. Antes de codificar a camada de autenticação, confirmar qual componente de hash está instalado e qual API fornece.
 
-O `DB_ExecuteQuery` não deve receber strings do jogador concatenadas diretamente no SQL. Escapar corretamente entradas ou usar uma camada de consulta segura; validar limites e caracteres de usuário/personagem/email no servidor. Consultas de escrita devem verificar o retorno e registrar falhas sem expor senha/hash nos logs.
+O `DB_ExecuteQuery` não deve receber strings do jogador concatenadas diretamente no SQL. Escapar corretamente entradas ou usar uma camada de consulta segura; validar limites e caracteres de usuário/personagem/email no servidor. Consultas devem validar handles e liberar cada `DBResult` com `DB_FreeResultSet`; não interprete `DB_ExecuteQuery` como booleano de sucesso. Use a formatação documentada do Pawn/SQLite sem concatenar texto do jogador no SQL, e teste caracteres especiais e limites. Registre falhas sem expor senha/hash nos logs.
 
 ## Próxima etapa de integração
 
