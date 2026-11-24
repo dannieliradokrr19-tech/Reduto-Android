@@ -43,13 +43,44 @@ jobs:
             "ndk;26.2.11394342" \
             "cmake;3.22.1"
 
-      - name: Preparar assinatura
+      - name: Preparar e validar assinatura
+        shell: bash
         env:
           VOLTS_KEYSTORE_BASE64: ${{ secrets.VOLTS_KEYSTORE_BASE64 }}
+          VOLTS_STORE_PASSWORD: ${{ secrets.VOLTS_STORE_PASSWORD }}
+          VOLTS_KEY_PASSWORD: ${{ secrets.VOLTS_KEY_PASSWORD }}
+          VOLTS_KEY_ALIAS: ${{ secrets.VOLTS_KEY_ALIAS }}
         run: |
-          test -n "$VOLTS_KEYSTORE_BASE64"
+          set +x
+          test -n "$VOLTS_KEYSTORE_BASE64" || { echo "ERRO: secret VOLTS_KEYSTORE_BASE64 vazio"; exit 1; }
+          test -n "$VOLTS_STORE_PASSWORD" || { echo "ERRO: secret VOLTS_STORE_PASSWORD vazio"; exit 1; }
+          test -n "$VOLTS_KEY_PASSWORD" || { echo "ERRO: secret VOLTS_KEY_PASSWORD vazio"; exit 1; }
+          test -n "$VOLTS_KEY_ALIAS" || { echo "ERRO: secret VOLTS_KEY_ALIAS vazio"; exit 1; }
+
           printf '%s' "$VOLTS_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/volts-release.jks"
-          test -s "$RUNNER_TEMP/volts-release.jks"
+          KEYSTORE_BYTES="$(wc -c < "$RUNNER_TEMP/volts-release.jks" | tr -d ' ')"
+          echo "Tamanho do arquivo JKS recebido: ${KEYSTORE_BYTES} bytes"
+          test "$KEYSTORE_BYTES" -gt 1000 || { echo "ERRO: arquivo JKS recebido está incompleto"; exit 1; }
+
+          cat > "$RUNNER_TEMP/VerifyVoltsKey.java" <<'JAVA'
+          import java.io.FileInputStream;
+          import java.security.Key;
+          import java.security.KeyStore;
+          public class VerifyVoltsKey {
+            public static void main(String[] args) throws Exception {
+              KeyStore ks = KeyStore.getInstance("JKS");
+              try (FileInputStream in = new FileInputStream(args[0])) {
+                ks.load(in, args[1].toCharArray());
+              }
+              Key key = ks.getKey(args[2], args[3].toCharArray());
+              if (key == null) throw new Exception("Chave privada não encontrada");
+              System.out.println("JKS_OK: arquivo, senha do keystore, alias e senha da chave privada validados.");
+            }
+          }
+          JAVA
+          javac "$RUNNER_TEMP/VerifyVoltsKey.java"
+          java -cp "$RUNNER_TEMP" VerifyVoltsKey "$RUNNER_TEMP/volts-release.jks" "$VOLTS_STORE_PASSWORD" "$VOLTS_KEY_ALIAS" "$VOLTS_KEY_PASSWORD"
+
           echo "VOLTS_KEYSTORE_PATH=$RUNNER_TEMP/volts-release.jks" >> "$GITHUB_ENV"
 
       - name: Compilar Release assinado
@@ -58,9 +89,6 @@ jobs:
           VOLTS_KEY_PASSWORD: ${{ secrets.VOLTS_KEY_PASSWORD }}
           VOLTS_KEY_ALIAS: ${{ secrets.VOLTS_KEY_ALIAS }}
         run: |
-          test -n "$VOLTS_STORE_PASSWORD"
-          test -n "$VOLTS_KEY_PASSWORD"
-          test -n "$VOLTS_KEY_ALIAS"
           ./gradlew assembleRelease --stacktrace
 
       - name: Conferir assinatura do Volts RP
@@ -70,6 +98,7 @@ jobs:
           "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | tee "$RUNNER_TEMP/volts-cert.txt"
           ACTUAL_SHA256="$(sed -n 's/.*certificate SHA-256 digest: //p' "$RUNNER_TEMP/volts-cert.txt" | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           test "$ACTUAL_SHA256" = "93536eb6b4937e22c3bbd3040ba4d82ba16d034a581e08958a7de827c6bf9f45"
+
       - name: Salvar APK
         uses: actions/upload-artifact@v4
         with:
