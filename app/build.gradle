@@ -40,13 +40,13 @@ android {
         release {
             // A chave de produção só é configurada quando o ambiente fornece o arquivo.
             // Isso permite compilar variantes debug/CI sem expor nem exigir o keystore.
-            def releaseKeystorePath = System.getenv("REDUTO_KEYSTORE_PATH")
+            def releaseKeystorePath = System.getenv("VOLTS_KEYSTORE_PATH")
             if (releaseKeystorePath) {
                 storeFile file(releaseKeystorePath)
             }
-            storePassword System.getenv("REDUTO_STORE_PASSWORD")
-            keyAlias "reduto"
-            keyPassword System.getenv("REDUTO_KEY_PASSWORD")
+            storePassword System.getenv("VOLTS_STORE_PASSWORD")
+            keyAlias System.getenv("VOLTS_KEY_ALIAS")
+            keyPassword System.getenv("VOLTS_KEY_PASSWORD")
         }
     }
 
