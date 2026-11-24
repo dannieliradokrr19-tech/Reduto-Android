@@ -1,4 +1,4 @@
-name: Reduto Android Release
+name: Volts RP Android Release
 
 on:
   push:
@@ -45,22 +45,27 @@ jobs:
 
       - name: Preparar assinatura
         env:
-          REDUTO_KEYSTORE_BASE64: ${{ secrets.REDUTO_KEYSTORE_BASE64 }}
+          VOLTS_KEYSTORE_BASE64: ${{ secrets.VOLTS_KEYSTORE_BASE64 }}
         run: |
-          test -n "$REDUTO_KEYSTORE_BASE64"
-          printf '%s' "$REDUTO_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/reduto-release.jks"
-          test -s "$RUNNER_TEMP/reduto-release.jks"
-          echo "REDUTO_KEYSTORE_PATH=$RUNNER_TEMP/reduto-release.jks" >> "$GITHUB_ENV"
+          test -n "$VOLTS_KEYSTORE_BASE64"
+          printf '%s' "$VOLTS_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/volts-release.jks"
+          test -s "$RUNNER_TEMP/volts-release.jks"
+          echo "VOLTS_KEYSTORE_PATH=$RUNNER_TEMP/volts-release.jks" >> "$GITHUB_ENV"
 
       - name: Compilar Release assinado
         env:
-          REDUTO_STORE_PASSWORD: ${{ secrets.REDUTO_STORE_PASSWORD }}
-          REDUTO_KEY_PASSWORD: ${{ secrets.REDUTO_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease --stacktrace
+          VOLTS_STORE_PASSWORD: ${{ secrets.VOLTS_STORE_PASSWORD }}
+          VOLTS_KEY_PASSWORD: ${{ secrets.VOLTS_KEY_PASSWORD }}
+          VOLTS_KEY_ALIAS: ${{ secrets.VOLTS_KEY_ALIAS }}
+        run: |
+          test -n "$VOLTS_STORE_PASSWORD"
+          test -n "$VOLTS_KEY_PASSWORD"
+          test -n "$VOLTS_KEY_ALIAS"
+          ./gradlew assembleRelease --stacktrace
 
       - name: Salvar APK
         uses: actions/upload-artifact@v4
         with:
-          name: Volts RP
+          name: Volts RP Release
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
