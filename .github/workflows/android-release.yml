@@ -63,6 +63,12 @@ jobs:
           test -n "$VOLTS_KEY_ALIAS"
           ./gradlew assembleRelease --stacktrace
 
+      - name: Conferir assinatura do Volts RP
+        shell: bash
+        run: |
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | tee "$RUNNER_TEMP/volts-cert.txt"
+          grep -qi '93536eb6b4937e22c3bbd3040ba4d82ba16d034a581e08958a7de827c6bf9f45' "$RUNNER_TEMP/volts-cert.txt"
       - name: Salvar APK
         uses: actions/upload-artifact@v4
         with:
