@@ -112,13 +112,15 @@ CNetGame::CNetGame(const char* szHostOrIp, int iPort, const char *szPlayerName, 
 // 0.3.7
 CNetGame::~CNetGame()
 {
-	// voice
-	//Network::OnRaknetDisconnect();
+    // voice
+    //Network::OnRaknetDisconnect();
 
-	m_pRakClient->Disconnect(0);
-	UnregisterRPCs(m_pRakClient);
-	UnregisterScriptRPCs(m_pRakClient);
-	RakNetworkFactory::DestroyRakClientInterface(m_pRakClient);
+    CefSetRakClient(nullptr);
+
+    m_pRakClient->Disconnect(0);
+    UnregisterRPCs(m_pRakClient);
+    UnregisterScriptRPCs(m_pRakClient);
+    RakNetworkFactory::DestroyRakClientInterface(m_pRakClient);
 
 	UninitializePools();
 
