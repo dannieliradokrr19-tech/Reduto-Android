@@ -14,7 +14,8 @@ JavaVM* g_vm = nullptr;
 jclass g_manager = nullptr;
 jmethodID g_open = nullptr, g_close = nullptr, g_show = nullptr, g_hide = nullptr;
 jmethodID g_url = nullptr, g_focus = nullptr, g_event = nullptr;
-RakClientInterface* g_client = nullptr;\nextern UI* pUI;
+RakClientInterface* g_client = nullptr;
+extern UI* pUI;
 constexpr unsigned short kPacketId = 252;
 
 JNIEnv* envForThread(bool& attached) {
