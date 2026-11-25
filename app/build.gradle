@@ -38,10 +38,18 @@ android {
 
     signingConfigs {
         release {
-            storeFile file(System.getenv("REDUTO_KEYSTORE_PATH"))
-            storePassword System.getenv("REDUTO_STORE_PASSWORD")
-            keyAlias "reduto"
-            keyPassword System.getenv("REDUTO_KEY_PASSWORD")
+            // A chave de produção só é configurada quando o ambiente fornece o arquivo.
+            // Isso permite compilar variantes debug/CI sem expor nem exigir o keystore.
+            def releaseKeystorePath = System.getenv("VOLTS_KEYSTORE_PATH")
+            if (releaseKeystorePath) {
+                storeFile file(releaseKeystorePath)
+            }
+            // A chave original foi criada no formato Java KeyStore (JKS).
+            // Especificar o tipo evita que o JDK tente interpretá-la como PKCS12.
+            storeType "JKS"
+            storePassword System.getenv("VOLTS_STORE_PASSWORD")
+            keyAlias System.getenv("VOLTS_KEY_ALIAS")
+            keyPassword System.getenv("VOLTS_KEY_PASSWORD")
         }
     }
 
