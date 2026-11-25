@@ -13,6 +13,8 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.util.Log;
 import org.json.JSONObject;
+import android.content.SharedPreferences;
+import java.security.SecureRandom;
 
 /** Single-browser Android WebView bridge compatible with SA-MP Mobile CEF protocol v1. */
 public final class CefClientManager {
@@ -22,6 +24,35 @@ public final class CefClientManager {
     private FrameLayout overlay;
     private WebView browser;
     private boolean focused;
+    private String getOrCreateDeviceToken() {
+    SharedPreferences prefs = activity.getSharedPreferences(
+        "volts_device",
+        Activity.MODE_PRIVATE
+    );
+
+    String token = prefs.getString("device_token", null);
+
+    if (token != null && token.matches("[0-9a-fA-F]{64}")) {
+        return token;
+    }
+
+    byte[] bytes = new byte[32];
+    new SecureRandom().nextBytes(bytes);
+
+    StringBuilder builder = new StringBuilder(64);
+
+    for (byte b : bytes) {
+        builder.append(String.format("%02x", b & 0xff));
+    }
+
+    token = builder.toString();
+
+    prefs.edit().putString("device_token", token).apply();
+
+    Log.i(TAG, "Identificador do dispositivo criado.");
+
+    return token;
+    }
 
     static { try { System.loadLibrary("samp"); } catch (UnsatisfiedLinkError e) { Log.e(TAG,"samp native library not loaded",e); } }
     public CefClientManager(Activity activity) { this.activity=activity; instance=this; }
@@ -46,7 +77,41 @@ public final class CefClientManager {
                 browser.addJavascriptInterface(new Bridge(),"AndroidCefBridge");
                 browser.setWebChromeClient(new WebChromeClient());
                 browser.setWebViewClient(new WebViewClient(){
-                    @Override public void onPageFinished(WebView v,String u){ nativeBrowserInit(true,-1); v.evaluateJavascript("(function(){window.cef=window.cef||{};window.cef.emit=function(n,d){AndroidCefBridge.sendEvent(String(n),typeof d==='string'?d:JSON.stringify(d||''));};window.cef.on=function(n,f){window.addEventListener(n,function(e){f(e.detail);});};window.Cef=window.Cef||{};window.Cef.registerEventCallback=function(n,callbackName){window.addEventListener(String(n),function(e){var fn=window[String(callbackName)];if(typeof fn==='function')fn(e.detail);});};window.Cef.sendEvent=function(n,d){AndroidCefBridge.sendEvent(String(n),typeof d==='string'?d:JSON.stringify(d==null?'':d));};})();",null); }
+                 @Override
+public void onPageFinished(WebView v, String u) {
+
+    String script =
+        "(function(){" +
+        "window.cef=window.cef||{};" +
+        "window.cef.emit=function(n,d){" +
+        "AndroidCefBridge.sendEvent(String(n),typeof d==='string'?d:JSON.stringify(d||''));" +
+        "};" +
+        "window.cef.on=function(n,f){" +
+        "window.addEventListener(n,function(e){f(e.detail);});" +
+        "};" +
+        "window.Cef=window.Cef||{};" +
+        "window.Cef.registerEventCallback=function(n,callbackName){" +
+        "window.addEventListener(String(n),function(e){" +
+        "var fn=window[String(callbackName)];" +
+        "if(typeof fn==='function')fn(e.detail);" +
+        "});" +
+        "};" +
+        "window.Cef.sendEvent=function(n,d){" +
+        "AndroidCefBridge.sendEvent(String(n),typeof d==='string'?d:JSON.stringify(d==null?'':d));" +
+        "};" +
+        "})();";
+
+    v.evaluateJavascript(script, result -> {
+
+        nativeBrowserInit(true, -1);
+
+        String token = getOrCreateDeviceToken();
+
+        nativeSendEvent("volts:device", token);
+
+        Log.i(TAG, "Identificador enviado ao servidor.");
+    });
+}
                 });
                 overlay.addView(browser,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
             }
