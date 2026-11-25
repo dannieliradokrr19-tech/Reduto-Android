@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - cef-android-prep
   workflow_dispatch:
 
 permissions:
