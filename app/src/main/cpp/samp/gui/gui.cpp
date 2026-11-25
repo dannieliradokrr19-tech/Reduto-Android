@@ -991,6 +991,13 @@ void UI::touchEvent(const ImVec2& pos, TouchType type)
         return;
     }
 
+    // A roda de acoes e modal e bloqueia o toque no mundo do jogo.
+    if (m_buttonPanel && m_buttonPanel->wheelOpen())
+    {
+        m_buttonPanel->touchEvent(pos, type);
+        return;
+    }
+
     if (m_keyboard->visible() && m_keyboard->contains(pos))
     {
         m_keyboard->touchEvent(pos, type);
