@@ -266,31 +266,27 @@ int ButtonPanel::optionAt(const ImVec2& point) const
 
     const ImVec2 screen = ImGui::GetIO().DisplaySize;
     const ImVec2 center(screen.x * 0.5f, screen.y * 0.5f);
-    const float scale = std::min(screen.x / 1920.0f, screen.y / 1080.0f);
-    const float radius = 178.0f * scale;
-    const float hitRadius = 66.0f * scale;
+    const float scale = std::max(0.45f, std::min(1.0f, std::min(screen.x, screen.y) / 640.0f));
+    const float innerRadius = 96.0f * scale;
+    const float outerRadius = 258.0f * scale;
+    const float dx = point.x - center.x;
+    const float dy = point.y - center.y;
+    const float distance = std::sqrt(dx * dx + dy * dy);
+
+    // Só seleciona quando o toque cai sobre a faixa das fatias.
+    if (distance < innerRadius - 12.0f * scale || distance > outerRadius + 12.0f * scale)
+        return -1;
+
     const float pi = 3.14159265358979f;
+    float angle = std::atan2(dy, dx) * 180.0f / pi;
+    angle += 90.0f; // primeira fatia começa no topo
+    while (angle < 0.0f) angle += 360.0f;
+    while (angle >= 360.0f) angle -= 360.0f;
 
-    int best = -1;
-    float bestDistance = hitRadius;
-
-    for (size_t i = 0; i < m_wheelOptions.size(); ++i)
-    {
-        const float angle = (-90.0f + (360.0f * (float)i / (float)m_wheelOptions.size())) * pi / 180.0f;
-        const ImVec2 target(center.x + std::cos(angle) * radius,
-                            center.y + std::sin(angle) * radius);
-        const float dx = point.x - target.x;
-        const float dy = point.y - target.y;
-        const float distance = std::sqrt(dx * dx + dy * dy);
-
-        if (distance < bestDistance)
-        {
-            bestDistance = distance;
-            best = (int)i;
-        }
-    }
-
-    return best;
+    const float step = 360.0f / (float)m_wheelOptions.size();
+    int selected = (int)std::floor((angle + step * 0.5f) / step);
+    selected %= (int)m_wheelOptions.size();
+    return selected;
 }
 
 void ButtonPanel::touchEvent(const ImVec2& pos, TouchType type)
@@ -335,51 +331,81 @@ void ButtonPanel::drawActionWheel(ImGuiRenderer*)
 {
     ImDrawList* draw = ImGui::GetBackgroundDrawList();
     const ImVec2 screen = ImGui::GetIO().DisplaySize;
-    const float scale = std::min(screen.x / 1920.0f, screen.y / 1080.0f);
+    // Escala baseada no menor lado da tela: mantém a roda grande também em celular.
+    const float scale = std::max(0.45f, std::min(1.0f, std::min(screen.x, screen.y) / 640.0f));
     const ImVec2 center(screen.x * 0.5f, screen.y * 0.5f);
-    const float radius = 178.0f * scale;
-    const float tileRadius = 54.0f * scale;
+    const float innerRadius = 96.0f * scale;
+    const float outerRadius = 258.0f * scale;
+    const float labelRadius = 178.0f * scale;
     const float pi = 3.14159265358979f;
+    const int hovered = optionAt(m_wheelPointer);
 
-    draw->AddRectFilled(ImVec2(0, 0), screen, IM_COL32(5, 7, 12, 174));
-    draw->AddCircleFilled(center, 104.0f * scale, IM_COL32(17, 20, 29, 245), 64);
-    draw->AddCircle(center, 106.0f * scale, IM_COL32(190, 35, 48, 220), 64, 2.0f * scale);
-    draw->AddText(ImVec2(center.x - 39.0f * scale, center.y - 14.0f * scale),
-                  IM_COL32(245, 245, 248, 255), "VOLTS RP");
-    draw->AddText(ImVec2(center.x - 40.0f * scale, center.y + 12.0f * scale),
-                  IM_COL32(180, 185, 198, 255), "ACOES");
+    // Escurece levemente o mundo, mas deixa o cenário claramente visível.
+    draw->AddRectFilled(ImVec2(0, 0), screen, IM_COL32(3, 6, 12, 92));
 
     if (m_wheelOptions.empty())
     {
-        draw->AddText(ImVec2(center.x - 47.0f * scale, center.y + 132.0f * scale),
-                      IM_COL32(245, 245, 245, 255), "CARREGANDO...");
+        draw->AddCircleFilled(center, innerRadius, IM_COL32(12, 16, 24, 205), 64);
+        const char* loading = "CARREGANDO...";
+        const ImVec2 textSize = ImGui::CalcTextSize(loading);
+        draw->AddText(ImVec2(center.x - textSize.x * 0.5f, center.y - textSize.y * 0.5f),
+                      IM_COL32(245, 247, 250, 255), loading);
         return;
     }
 
+    const float step = 2.0f * pi / (float)m_wheelOptions.size();
+    const float gap = 0.035f;
     for (size_t i = 0; i < m_wheelOptions.size(); ++i)
     {
-        const float angle = (-90.0f + (360.0f * (float)i / (float)m_wheelOptions.size())) * pi / 180.0f;
-        const ImVec2 point(center.x + std::cos(angle) * radius,
-                           center.y + std::sin(angle) * radius);
-        const int hovered = optionAt(m_wheelPointer);
+        const float middle = -pi * 0.5f + step * (float)i;
+        const float a0 = middle - step * 0.5f + gap;
+        const float a1 = middle + step * 0.5f - gap;
         const bool selected = hovered == (int)i;
-        const ImU32 fill = selected ? IM_COL32(170, 27, 43, 250) : IM_COL32(23, 28, 39, 242);
-        const ImU32 border = selected ? IM_COL32(255, 82, 96, 255) : IM_COL32(105, 115, 132, 220);
 
-        draw->AddCircleFilled(point, tileRadius, fill, 48);
-        draw->AddCircle(point, tileRadius, border, 48, 2.0f * scale);
+        const ImU32 fill = selected ? IM_COL32(174, 27, 45, 218) : IM_COL32(13, 19, 29, 178);
+        const ImU32 outline = selected ? IM_COL32(255, 83, 101, 245) : IM_COL32(190, 202, 218, 105);
 
-        const ImVec2 glyphSize = ImGui::CalcTextSize(m_wheelOptions[i].glyph.c_str());
-        draw->AddText(ImVec2(point.x - glyphSize.x * 0.5f,
-                             point.y - 18.0f * scale),
-                      IM_COL32(255, 255, 255, 255), m_wheelOptions[i].glyph.c_str());
+        // Fatia em formato de arco, com transparência real e abertura central.
+        draw->PathClear();
+        draw->PathArcTo(center, outerRadius, a0, a1, 32);
+        draw->PathArcTo(center, innerRadius, a1, a0, 32);
+        draw->PathFillConvex(fill);
 
-        const ImVec2 titleSize = ImGui::CalcTextSize(m_wheelOptions[i].title.c_str());
-        draw->AddText(ImVec2(point.x - titleSize.x * 0.5f,
-                             point.y + 12.0f * scale),
-                      IM_COL32(225, 229, 237, 255), m_wheelOptions[i].title.c_str());
+        draw->PathClear();
+        draw->PathArcTo(center, outerRadius, a0, a1, 32);
+        draw->PathArcTo(center, innerRadius, a1, a0, 32);
+        draw->PathStroke(outline, ImDrawFlags_Closed, selected ? 2.4f * scale : 1.2f * scale);
+
+        const ImVec2 point(center.x + std::cos(middle) * labelRadius,
+                           center.y + std::sin(middle) * labelRadius);
+        const char* glyph = m_wheelOptions[i].glyph.c_str();
+        const char* title = m_wheelOptions[i].title.c_str();
+        const float glyphFont = 31.0f * scale;
+        const float titleFont = 15.0f * scale;
+        const ImVec2 glyphSize = ImGui::GetFont()->CalcTextSizeA(glyphFont, FLT_MAX, 0.0f, glyph);
+        const ImVec2 titleSize = ImGui::GetFont()->CalcTextSizeA(titleFont, FLT_MAX, 0.0f, title);
+
+        draw->AddText(ImGui::GetFont(), glyphFont,
+                      ImVec2(point.x - glyphSize.x * 0.5f, point.y - 25.0f * scale),
+                      IM_COL32(255, 255, 255, 255), glyph);
+        draw->AddText(ImGui::GetFont(), titleFont,
+                      ImVec2(point.x - titleSize.x * 0.5f, point.y + 13.0f * scale),
+                      selected ? IM_COL32(255, 245, 246, 255) : IM_COL32(216, 224, 235, 245), title);
     }
 
-    draw->AddText(ImVec2(center.x - 90.0f * scale, center.y + 126.0f * scale),
-                  IM_COL32(175, 181, 193, 255), "TOQUE EM UMA ACAO");
+    // Núcleo central translúcido, separado das fatias como na roda do GTA V.
+    draw->AddCircleFilled(center, innerRadius - 5.0f * scale, IM_COL32(8, 12, 20, 198), 64);
+    draw->AddCircle(center, innerRadius - 5.0f * scale, IM_COL32(225, 232, 242, 115), 64, 1.2f * scale);
+
+    const char* brand = "VOLTS RP";
+    const ImVec2 brandSize = ImGui::GetFont()->CalcTextSizeA(22.0f * scale, FLT_MAX, 0.0f, brand);
+    draw->AddText(ImGui::GetFont(), 22.0f * scale,
+                  ImVec2(center.x - brandSize.x * 0.5f, center.y - 17.0f * scale),
+                  IM_COL32(255, 255, 255, 255), brand);
+
+    const char* hint = hovered >= 0 ? m_wheelOptions[hovered].title.c_str() : "ESCOLHA UMA ACAO";
+    const ImVec2 hintSize = ImGui::GetFont()->CalcTextSizeA(13.0f * scale, FLT_MAX, 0.0f, hint);
+    draw->AddText(ImGui::GetFont(), 13.0f * scale,
+                  ImVec2(center.x - hintSize.x * 0.5f, center.y + 12.0f * scale),
+                  IM_COL32(190, 201, 216, 245), hint);
 }
