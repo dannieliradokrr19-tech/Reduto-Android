@@ -185,7 +185,10 @@ ButtonPanel::ButtonPanel()
             pUI->settingsmenu()->show();
         }
     });
-    radioButton->setCallback([this]()\n    {\n        openActionWheel();\n    });
+    radioButton->setCallback([this]()
+    {
+        openActionWheel();
+    });
     chatButton->setCallback([]()
     {
         if (pUI && pUI->chat())
