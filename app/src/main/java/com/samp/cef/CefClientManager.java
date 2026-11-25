@@ -5,6 +5,9 @@ import android.graphics.Color;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.MotionEvent;
+import android.os.Handler;
+import android.os.Looper;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -23,6 +26,12 @@ public final class CefClientManager {
     private final Activity activity;
     private FrameLayout overlay;
     private WebView browser;
+    private FrameLayout embedOverlay;
+    private WebView embedBrowser;
+    private boolean embedReady;
+    private String pendingEmbedData;
+    private final Handler embedHandler = new Handler(Looper.getMainLooper());
+    private Runnable embedHideTask;
     private boolean focused;
     private String getOrCreateDeviceToken() {
     SharedPreferences prefs = activity.getSharedPreferences(
@@ -64,6 +73,33 @@ public final class CefClientManager {
             overlay=new FrameLayout(activity); overlay.setBackgroundColor(Color.TRANSPARENT);
             ((ViewGroup)decor).addView(overlay,new ViewGroup.LayoutParams(-1,-1));
             overlay.setVisibility(View.GONE);
+
+            embedOverlay = new FrameLayout(activity);
+            embedOverlay.setBackgroundColor(Color.TRANSPARENT);
+            embedBrowser = new WebView(activity) {
+                @Override public boolean onTouchEvent(MotionEvent event) { return false; }
+            };
+            embedBrowser.setBackgroundColor(Color.TRANSPARENT);
+            embedBrowser.setClickable(false);
+            embedBrowser.setFocusable(false);
+            embedBrowser.setFocusableInTouchMode(false);
+            WebSettings embedSettings = embedBrowser.getSettings();
+            embedSettings.setJavaScriptEnabled(true);
+            embedBrowser.setWebChromeClient(new WebChromeClient());
+            embedBrowser.setWebViewClient(new WebViewClient() {
+                @Override public void onPageFinished(WebView view, String url) {
+                    embedReady = true;
+                    if (pendingEmbedData != null) {
+                        String data = pendingEmbedData;
+                        pendingEmbedData = null;
+                        dispatch("volts:embedShow", data);
+                    }
+                }
+            });
+            embedOverlay.addView(embedBrowser, new FrameLayout.LayoutParams(-1, -1));
+            ((ViewGroup)decor).addView(embedOverlay, new ViewGroup.LayoutParams(-1, -1));
+            embedOverlay.setVisibility(View.GONE);
+            embedBrowser.loadDataWithBaseURL("https://volts.local/", buildEmbedHtml(), "text/html", "UTF-8", null);
         });
     }
     private void open(String url, boolean focus) {
@@ -99,10 +135,7 @@ public void onPageFinished(WebView v, String u) {
         "window.Cef.sendEvent=function(n,d){" +
         "AndroidCefBridge.sendEvent(String(n),typeof d==='string'?d:JSON.stringify(d==null?'':d));" +
         "};" +
-        "})();" +
-        "var vs=document.getElementById('volts-embed-style');if(!vs){vs=document.createElement('style');vs.id='volts-embed-style';vs.textContent='.volts-embed{position:fixed;z-index:2147483647;top:7%;right:3%;width:min(390px,92vw);background:linear-gradient(145deg,#151923,#090c12);border:1px solid var(--ve-color,#e52d40);border-left:5px solid var(--ve-color,#e52d40);border-radius:14px;box-shadow:0 12px 42px #0009;color:#fff;font-family:Arial,sans-serif;overflow:hidden;opacity:0;transform:translateX(120%);transition:opacity .28s ease,transform .28s ease;pointer-events:none}.volts-embed.ve-show{opacity:1;transform:translateX(0)}.volts-embed-head{display:flex;align-items:center;gap:10px;padding:13px 15px 8px}.volts-embed-icon{width:38px;height:38px;display:grid;place-items:center;border-radius:10px;background:color-mix(in srgb,var(--ve-color) 22%,#111);font-size:22px}.volts-embed-title{font-size:15px;font-weight:800;letter-spacing:.5px;flex:1}.volts-embed-tag{font-size:9px;font-weight:800;letter-spacing:1px;color:var(--ve-color)}.volts-embed-message{padding:3px 15px 14px;font-size:13px;line-height:1.5;color:#dce1eb;white-space:pre-wrap;overflow-wrap:anywhere}.volts-embed-foot{padding:0 15px 11px;font-size:9px;font-weight:700;letter-spacing:1.2px;color:#8e98aa}.volts-embed-progress{height:3px;background:#ffffff18}.volts-embed-progress i{display:block;height:100%;width:100%;background:var(--ve-color);transform-origin:left;transform:scaleX(1)}@media(max-width:480px){.volts-embed{top:5%;right:3%;width:94vw}}';document.head.appendChild(vs)}" +
-        "var ve=document.getElementById('volts-embed');if(!ve){ve=document.createElement('div');ve.id='volts-embed';ve.className='volts-embed';ve.innerHTML='<div class=volts-embed-head><div class=volts-embed-icon id=volts-embed-icon>📢</div><div class=volts-embed-title id=volts-embed-title>AVISO</div><div class=volts-embed-tag>VOLTS RP</div></div><div class=volts-embed-message id=volts-embed-message></div><div class=volts-embed-foot id=volts-embed-author>EQUIPE VOLTS</div><div class=volts-embed-progress><i id=volts-embed-bar></i></div>';document.body.appendChild(ve)}" +
-        "if(!window.__voltsEmbedBound){window.__voltsEmbedBound=true;var vt=null;window.addEventListener('volts:embedShow',function(ev){var d=ev.detail||{};if(typeof d==='string'){try{d=JSON.parse(d)}catch(e){d={message:d}}}var c=/^#[0-9a-f]{6}$/i.test(d.color||'')?d.color:'#e52d40';ve.style.setProperty('--ve-color',c);document.getElementById('volts-embed-icon').textContent=d.icon||'📢';document.getElementById('volts-embed-title').textContent=d.title||'AVISO';document.getElementById('volts-embed-message').textContent=d.message||'';document.getElementById('volts-embed-author').textContent=d.author||'EQUIPE VOLTS';var ms=Math.max(2000,Math.min(15000,Number(d.duration)||4000));var bar=document.getElementById('volts-embed-bar');bar.style.transition='none';bar.style.transform='scaleX(1)';ve.classList.add('ve-show');requestAnimationFrame(function(){bar.style.transition='transform '+ms+'ms linear';bar.style.transform='scaleX(0)'});if(vt)clearTimeout(vt);vt=setTimeout(function(){ve.classList.remove('ve-show')},ms)});window.addEventListener('volts:embedHide',function(){ve.classList.remove('ve-show');if(vt)clearTimeout(vt)})}" ;
+        "})();";
 
     v.evaluateJavascript(script, result -> {
 
@@ -129,10 +162,50 @@ public void onPageFinished(WebView v, String u) {
     private void hide(){activity.runOnUiThread(()->{if(overlay!=null)overlay.setVisibility(View.GONE);});}
     private void close(){activity.runOnUiThread(()->{if(overlay!=null)overlay.setVisibility(View.GONE);if(browser!=null){overlay.removeView(browser);browser.destroy();browser=null;}});}
     private void setUrl(String url){activity.runOnUiThread(()->{if(browser!=null)browser.loadUrl(url);});}
-    private void dispatch(String name,String data){activity.runOnUiThread(()->{if(browser!=null){String js="window.dispatchEvent(new CustomEvent("+JSONObject.quote(name)+",{detail:"+JSONObject.quote(data)+"}));";browser.evaluateJavascript(js,null);}});}
-    public void onPause(){hide(); if(browser!=null)browser.onPause();}
-    public void onResume(){if(browser!=null)browser.onResume();}
-    public void release(){close();instance=null;}
+    private void dispatch(String name,String data) {
+        activity.runOnUiThread(() -> {
+            if ("volts:embedShow".equals(name) || "volts:embedHide".equals(name)) {
+                if (embedBrowser == null || embedOverlay == null) return;
+                if (!embedReady) {
+                    if ("volts:embedShow".equals(name)) pendingEmbedData = data;
+                    return;
+                }
+                String js = "window.dispatchEvent(new CustomEvent(" + JSONObject.quote(name) +
+                    ",{detail:" + JSONObject.quote(data) + "}));";
+                embedBrowser.evaluateJavascript(js, null);
+                if ("volts:embedShow".equals(name)) {
+                    embedOverlay.setVisibility(View.VISIBLE);
+                    if (embedHideTask != null) embedHandler.removeCallbacks(embedHideTask);
+                    long duration = 4000;
+                    try { duration = new JSONObject(data).optLong("duration", 4000); } catch (Exception ignored) {}
+                    duration = Math.max(2000, Math.min(15000, duration));
+                    embedHideTask = () -> { if (embedOverlay != null) embedOverlay.setVisibility(View.GONE); };
+                    embedHandler.postDelayed(embedHideTask, duration + 450);
+                } else {
+                    if (embedHideTask != null) embedHandler.removeCallbacks(embedHideTask);
+                    embedOverlay.setVisibility(View.GONE);
+                }
+                return;
+            }
+            if (browser != null) {
+                String js = "window.dispatchEvent(new CustomEvent(" + JSONObject.quote(name) +
+                    ",{detail:" + JSONObject.quote(data) + "}));";
+                browser.evaluateJavascript(js, null);
+            }
+        });
+    }
+
+    private String buildEmbedHtml() {
+        return "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>" +
+            "<style>*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;font-family:Arial,sans-serif;pointer-events:none}" +
+            "#card{position:absolute;top:7%;right:3%;width:min(390px,94vw);background:linear-gradient(145deg,#171c27,#090c12);border:1px solid var(--accent,#e52d40);border-left:5px solid var(--accent,#e52d40);border-radius:14px;box-shadow:0 12px 42px #0009;color:#fff;overflow:hidden;opacity:0;transform:translateX(120%);transition:opacity .28s ease,transform .28s ease}" +
+            "#card.show{opacity:1;transform:translateX(0)}.head{display:flex;align-items:center;gap:10px;padding:13px 15px 8px}.icon{width:38px;height:38px;display:grid;place-items:center;border-radius:10px;background:#ffffff18;font-size:22px}.title{font-size:15px;font-weight:800;letter-spacing:.5px;flex:1}.tag{font-size:9px;font-weight:800;letter-spacing:1px;color:var(--accent)}.message{padding:3px 15px 14px;font-size:13px;line-height:1.5;color:#dce1eb;white-space:pre-wrap;overflow-wrap:anywhere}.author{padding:0 15px 11px;font-size:9px;font-weight:700;letter-spacing:1.2px;color:#8e98aa}.progress{height:3px;background:#ffffff18}.progress i{display:block;height:100%;width:100%;background:var(--accent);transform-origin:left;transform:scaleX(1)}@media(max-width:480px){#card{top:5%;right:3%;width:94vw}}</style></head>" +
+            "<body><div id='card'><div class='head'><div class='icon' id='icon'>📢</div><div class='title' id='title'>AVISO</div><div class='tag'>VOLTS RP</div></div><div class='message' id='message'></div><div class='author' id='author'>EQUIPE VOLTS</div><div class='progress'><i id='bar'></i></div></div>" +
+            "<script>var timer=null;window.addEventListener('volts:embedShow',function(ev){var d=ev.detail||{};if(typeof d==='string'){try{d=JSON.parse(d)}catch(e){d={message:d}}}var color=/^#[0-9a-f]{6}$/i.test(d.color||'')?d.color:'#e52d40';var card=document.getElementById('card');card.style.setProperty('--accent',color);document.getElementById('icon').textContent=d.icon||'📢';document.getElementById('title').textContent=d.title||'AVISO';document.getElementById('message').textContent=d.message||'';document.getElementById('author').textContent=d.author||'EQUIPE VOLTS';var ms=Math.max(2000,Math.min(15000,Number(d.duration)||4000));var bar=document.getElementById('bar');bar.style.transition='none';bar.style.transform='scaleX(1)';card.classList.add('show');requestAnimationFrame(function(){bar.style.transition='transform '+ms+'ms linear';bar.style.transform='scaleX(0)'});if(timer)clearTimeout(timer);timer=setTimeout(function(){card.classList.remove('show')},ms)});window.addEventListener('volts:embedHide',function(){document.getElementById('card').classList.remove('show');if(timer)clearTimeout(timer)});</script></body></html>";
+    }
+    public void onPause(){hide(); if(browser!=null)browser.onPause(); if(embedOverlay!=null)embedOverlay.setVisibility(View.GONE); if(embedBrowser!=null)embedBrowser.onPause();}
+    public void onResume(){if(browser!=null)browser.onResume(); if(embedBrowser!=null)embedBrowser.onResume();}
+    public void release(){close(); if(embedHideTask!=null)embedHandler.removeCallbacks(embedHideTask); if(embedBrowser!=null){embedBrowser.destroy();embedBrowser=null;} if(embedOverlay!=null){ViewGroup parent=(ViewGroup)embedOverlay.getParent();if(parent!=null)parent.removeView(embedOverlay);embedOverlay=null;} instance=null;}
     private final class Bridge {
         @JavascriptInterface public void sendEvent(String name,String data){nativeSendEvent(name==null?"":name,data==null?"":data);}
     }
