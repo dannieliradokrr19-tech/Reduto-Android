@@ -1,4 +1,4 @@
-name: Volts RP Android Release
+name: Reduto Android Release
 
 on:
   push:
