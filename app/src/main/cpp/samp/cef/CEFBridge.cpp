@@ -1,4 +1,5 @@
 #include "CEFBridge.h"
+#include "../gui/gui.h"
 #include "../vendor/raknet/RakClientInterface.h"
 #include <jni.h>
 #include <string>
@@ -13,7 +14,7 @@ JavaVM* g_vm = nullptr;
 jclass g_manager = nullptr;
 jmethodID g_open = nullptr, g_close = nullptr, g_show = nullptr, g_hide = nullptr;
 jmethodID g_url = nullptr, g_focus = nullptr, g_event = nullptr;
-RakClientInterface* g_client = nullptr;
+RakClientInterface* g_client = nullptr;\nextern UI* pUI;
 constexpr unsigned short kPacketId = 252;
 
 JNIEnv* envForThread(bool& attached) {
@@ -75,6 +76,22 @@ void CefInitializeJava(JavaVM* vm, JNIEnv* env) {
 void CefSetRakClient(RakClientInterface* client) { g_client = client; }
 void CefSendLibraryInit() { sendRpc(8); }
 
+void CefSendNativeEvent(const char* name, const char* data)
+{
+    if (!name || !data) return;
+    const size_t nameLength = std::strlen(name);
+    const size_t dataLength = std::strlen(data);
+    if (nameLength > 65535 || dataLength > 65535) return;
+
+    std::vector<unsigned char> payload;
+    append(payload, (unsigned short)nameLength);
+    payload.insert(payload.end(), name, name + nameLength);
+    append(payload, (unsigned short)dataLength);
+    payload.insert(payload.end(), data, data + dataLength);
+    sendRpc(10, payload);
+}
+
+
 void CefHandlePacket(Packet* packet) {
     if (!packet || !packet->data || packet->length < 6) return;
     const unsigned char* p = packet->data; const unsigned char* end = p + packet->length;
@@ -100,6 +117,11 @@ void CefHandlePacket(Packet* packet) {
         unsigned short nn=0,dn=0; std::string name,data;
         if(!readU16(p,end,nn)||!readString(p,end,nn,name)||!readU16(p,end,dn)||!readString(p,end,dn,data)) return;
         callJava([&](JNIEnv* e){ jstring jn=e->NewStringUTF(name.c_str()), jd=e->NewStringUTF(data.c_str()); if(g_event)e->CallStaticVoidMethod(g_manager,g_event,jn,jd); e->DeleteLocalRef(jn);e->DeleteLocalRef(jd); });
+    } else if (rpc == 11) {
+        unsigned short nn=0,dn=0; std::string name,data;
+        if(!readU16(p,end,nn)||!readString(p,end,nn,name)||!readU16(p,end,dn)||!readString(p,end,dn,data)) return;
+        if (name == "volts:wheelOptions" && pUI && pUI->buttonpanel())
+            pUI->buttonpanel()->setWheelOptions(data);
     }
 }
 
