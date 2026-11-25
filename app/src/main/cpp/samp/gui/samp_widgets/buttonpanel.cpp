@@ -374,7 +374,7 @@ void ButtonPanel::drawActionWheel(ImGuiRenderer*)
         draw->PathClear();
         draw->PathArcTo(center, outerRadius, a0, a1, 32);
         draw->PathArcTo(center, innerRadius, a1, a0, 32);
-        draw->PathStroke(outline, ImDrawFlags_Closed, selected ? 2.4f * scale : 1.2f * scale);
+        draw->PathStroke(outline, true, selected ? 2.4f * scale : 1.2f * scale);
 
         const ImVec2 point(center.x + std::cos(middle) * labelRadius,
                            center.y + std::sin(middle) * labelRadius);
