@@ -4,10 +4,13 @@
 #include "../../net/netgame.h"
 #include "../../net/localplayer.h"
 #include "../../vendor/imgui/imgui.h"
+#include "../../cef/CEFBridge.h"
 
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <string>
+#include <vector>
 
 extern UI* pUI;
 
@@ -182,7 +185,7 @@ ButtonPanel::ButtonPanel()
             pUI->settingsmenu()->show();
         }
     });
-    radioButton->setCallback([]() {});
+    radioButton->setCallback([this]()\n    {\n        openActionWheel();\n    });
     chatButton->setCallback([]()
     {
         if (pUI && pUI->chat())
@@ -198,4 +201,182 @@ ButtonPanel::ButtonPanel()
     this->addChild(m_bSettings);
     this->addChild(m_bRadio);
     this->addChild(m_bChat);
+}
+
+
+// ==========================================
+// VOLTS RP - RODA NATIVA DE ACOES
+// ==========================================
+
+void ButtonPanel::openActionWheel()
+{
+    if (m_wheelOpen)
+    {
+        m_wheelOpen = false;
+        return;
+    }
+
+    m_wheelOpen = true;
+    m_wheelOptions.clear();
+    m_wheelPointer = ImVec2(-10000.0f, -10000.0f);
+
+    // O servidor decide quais opcoes o jogador pode visualizar.
+    CefSendNativeEvent("volts:wheelRequest", "{}");
+}
+
+void ButtonPanel::setWheelOptions(const std::string& options)
+{
+    if (options == "CLOSE")
+    {
+        m_wheelOpen = false;
+        m_wheelOptions.clear();
+        return;
+    }
+
+    m_wheelOptions.clear();
+
+    size_t start = 0;
+    while (start < options.size() && m_wheelOptions.size() < 5)
+    {
+        size_t end = options.find('|', start);
+        if (end == std::string::npos) end = options.size();
+
+        const std::string id = options.substr(start, end - start);
+        WheelOption option;
+        option.id = id;
+
+        if (id == "staff")       { option.title = "STAFF";       option.glyph = "S"; }
+        else if (id == "inventory") { option.title = "MOCHILA";  option.glyph = "M"; }
+        else if (id == "emotes") { option.title = "DANCAS";      option.glyph = "E"; }
+        else if (id == "faction") { option.title = "FAC / ORG";  option.glyph = "F"; }
+        else if (id == "phone")  { option.title = "CELULAR";     option.glyph = "C"; }
+        else { start = end + 1; continue; }
+
+        m_wheelOptions.push_back(option);
+        start = end + 1;
+    }
+}
+
+int ButtonPanel::optionAt(const ImVec2& point) const
+{
+    if (m_wheelOptions.empty()) return -1;
+
+    const ImVec2 screen = ImGui::GetIO().DisplaySize;
+    const ImVec2 center(screen.x * 0.5f, screen.y * 0.5f);
+    const float scale = std::min(screen.x / 1920.0f, screen.y / 1080.0f);
+    const float radius = 178.0f * scale;
+    const float hitRadius = 66.0f * scale;
+    const float pi = 3.14159265358979f;
+
+    int best = -1;
+    float bestDistance = hitRadius;
+
+    for (size_t i = 0; i < m_wheelOptions.size(); ++i)
+    {
+        const float angle = (-90.0f + (360.0f * (float)i / (float)m_wheelOptions.size())) * pi / 180.0f;
+        const ImVec2 target(center.x + std::cos(angle) * radius,
+                            center.y + std::sin(angle) * radius);
+        const float dx = point.x - target.x;
+        const float dy = point.y - target.y;
+        const float distance = std::sqrt(dx * dx + dy * dy);
+
+        if (distance < bestDistance)
+        {
+            bestDistance = distance;
+            best = (int)i;
+        }
+    }
+
+    return best;
+}
+
+void ButtonPanel::touchEvent(const ImVec2& pos, TouchType type)
+{
+    if (!m_wheelOpen)
+    {
+        Layout::touchEvent(pos, type);
+        return;
+    }
+
+    // A roda e modal: nenhum toque atravessa para os controles do jogo.
+    if (type == TouchType::push || type == TouchType::move)
+    {
+        m_wheelPointer = pos;
+    }
+    else if (type == TouchType::pop)
+    {
+        const int selected = optionAt(pos);
+        if (selected >= 0 && selected < (int)m_wheelOptions.size())
+        {
+            const std::string id = m_wheelOptions[selected].id;
+            m_wheelOpen = false;
+            CefSendNativeEvent("volts:wheelSelect", id.c_str());
+        }
+        else
+        {
+            // Tocar fora dos itens fecha a roda.
+            m_wheelOpen = false;
+        }
+        m_wheelPointer = ImVec2(-10000.0f, -10000.0f);
+    }
+}
+
+void ButtonPanel::draw(ImGuiRenderer* renderer)
+{
+    Layout::draw(renderer);
+    if (!m_wheelOpen) return;
+    drawActionWheel(renderer);
+}
+
+void ButtonPanel::drawActionWheel(ImGuiRenderer*)
+{
+    ImDrawList* draw = ImGui::GetBackgroundDrawList();
+    const ImVec2 screen = ImGui::GetIO().DisplaySize;
+    const float scale = std::min(screen.x / 1920.0f, screen.y / 1080.0f);
+    const ImVec2 center(screen.x * 0.5f, screen.y * 0.5f);
+    const float radius = 178.0f * scale;
+    const float tileRadius = 54.0f * scale;
+    const float pi = 3.14159265358979f;
+
+    draw->AddRectFilled(ImVec2(0, 0), screen, IM_COL32(5, 7, 12, 174));
+    draw->AddCircleFilled(center, 104.0f * scale, IM_COL32(17, 20, 29, 245), 64);
+    draw->AddCircle(center, 106.0f * scale, IM_COL32(190, 35, 48, 220), 64, 2.0f * scale);
+    draw->AddText(ImVec2(center.x - 39.0f * scale, center.y - 14.0f * scale),
+                  IM_COL32(245, 245, 248, 255), "VOLTS RP");
+    draw->AddText(ImVec2(center.x - 40.0f * scale, center.y + 12.0f * scale),
+                  IM_COL32(180, 185, 198, 255), "ACOES");
+
+    if (m_wheelOptions.empty())
+    {
+        draw->AddText(ImVec2(center.x - 47.0f * scale, center.y + 132.0f * scale),
+                      IM_COL32(245, 245, 245, 255), "CARREGANDO...");
+        return;
+    }
+
+    for (size_t i = 0; i < m_wheelOptions.size(); ++i)
+    {
+        const float angle = (-90.0f + (360.0f * (float)i / (float)m_wheelOptions.size())) * pi / 180.0f;
+        const ImVec2 point(center.x + std::cos(angle) * radius,
+                           center.y + std::sin(angle) * radius);
+        const int hovered = optionAt(m_wheelPointer);
+        const bool selected = hovered == (int)i;
+        const ImU32 fill = selected ? IM_COL32(170, 27, 43, 250) : IM_COL32(23, 28, 39, 242);
+        const ImU32 border = selected ? IM_COL32(255, 82, 96, 255) : IM_COL32(105, 115, 132, 220);
+
+        draw->AddCircleFilled(point, tileRadius, fill, 48);
+        draw->AddCircle(point, tileRadius, border, 48, 2.0f * scale);
+
+        const ImVec2 glyphSize = ImGui::CalcTextSize(m_wheelOptions[i].glyph.c_str());
+        draw->AddText(ImVec2(point.x - glyphSize.x * 0.5f,
+                             point.y - 18.0f * scale),
+                      IM_COL32(255, 255, 255, 255), m_wheelOptions[i].glyph.c_str());
+
+        const ImVec2 titleSize = ImGui::CalcTextSize(m_wheelOptions[i].title.c_str());
+        draw->AddText(ImVec2(point.x - titleSize.x * 0.5f,
+                             point.y + 12.0f * scale),
+                      IM_COL32(225, 229, 237, 255), m_wheelOptions[i].title.c_str());
+    }
+
+    draw->AddText(ImVec2(center.x - 90.0f * scale, center.y + 126.0f * scale),
+                  IM_COL32(175, 181, 193, 255), "TOQUE EM UMA ACAO");
 }
