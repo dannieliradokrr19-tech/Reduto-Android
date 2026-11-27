@@ -239,7 +239,7 @@ void ButtonPanel::setWheelOptions(const std::string& options)
     m_wheelOptions.clear();
 
     size_t start = 0;
-    while (start < options.size() && m_wheelOptions.size() < 5)
+    while (start < options.size() && m_wheelOptions.size() < 6)
     {
         size_t end = options.find('|', start);
         if (end == std::string::npos) end = options.size();
@@ -249,6 +249,8 @@ void ButtonPanel::setWheelOptions(const std::string& options)
         option.id = id;
 
         if (id == "staff")       { option.title = "STAFF";       option.glyph = "S"; }
+        else if (id == "store")  { option.title = "LOJA";        option.glyph = "$"; }
+        else if (id == "profile"){ option.title = "PERFIL";      option.glyph = "P"; }
         else if (id == "inventory") { option.title = "MOCHILA";  option.glyph = "M"; }
         else if (id == "emotes") { option.title = "DANCAS";      option.glyph = "E"; }
         else if (id == "faction") { option.title = "FAC / ORG";  option.glyph = "F"; }
