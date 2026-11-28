@@ -43,6 +43,7 @@ public:
 
 	void exitGame();
     void GoToLauncher();
+    void DownloadCustomModel(const char* url, uint32_t checksum, uint32_t expectedSize, uint8_t fileType);
 
     jbyteArray as_byte_array(unsigned char* buf, int len) {
         JNIEnv* p;
