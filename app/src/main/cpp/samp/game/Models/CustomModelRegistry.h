@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstddef>
 #include <unordered_map>
+#include <mutex>
 
 struct tCustomModelInfo
 {
@@ -33,9 +34,18 @@ public:
     static bool Store(const tCustomModelInfo& info);
     static const tCustomModelInfo* Find(int32_t modelId);
     static bool GetFileSizeForChecksum(uint32_t checksum, uint8_t fileType, uint32_t& size);
+    static bool MarkFileReady(uint32_t checksum, uint8_t fileType);
+    static bool TryMarkFinishSent();
+    static void MarkDownloadCompleted();
+    static bool IsDownloadCompleted();
     static void Clear();
     static size_t Count();
 
 private:
     static std::unordered_map<int32_t, tCustomModelInfo> ms_models;
+    static std::unordered_map<uint64_t, bool> ms_readyFiles;
+    static uint32_t ms_expectedModelCount;
+    static bool ms_finishSent;
+    static bool ms_downloadCompleted;
+    static std::mutex ms_mutex;
 };
