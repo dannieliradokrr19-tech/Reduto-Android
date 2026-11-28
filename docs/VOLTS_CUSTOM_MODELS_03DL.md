@@ -68,6 +68,7 @@ The Android branch now declares and registers the open.mp 0.3.DL RPCs used by th
 - RPC 181 and RPC 182: sends DFF/TXD file requests using the checksums from the metadata.
 - RPC 183: parses the fixed prefix, file type, checksum, and length-prefixed URL. It rejects unsupported URL schemes and checks that the checksum belongs to a previously received model.
 - Android bridge: downloads the requested file on a two-thread executor into the app-private `SAMP/models` directory. It uses the `SAMP/0.3` User-Agent required by the open.mp built-in artwork web server, enforces the declared size limit, and verifies both exact byte count and CRC-32 before moving the temporary file into the cache.
+- Download completion: Java reports verified files to the native registry; once all DFF/TXD files for the declared model count are ready, the game thread sends RPC 184. The client also registers RPC 185 and records the server's completion reply.
 
 The connection handshake now advertises `0.3.DL-R1` (version `4062`) and computes the challenge token using the same version value. DL packet compatibility was added for the extra custom-model field in SetPlayerSkin, PlayerStreamIn, SetSpawnInfo, RequestClass response, ShowActor, and CreateObject. For now, these handlers consume and log the custom ID while continuing to use the base GTA model as a fallback.
 
@@ -78,11 +79,12 @@ Files added/changed for this stage:
 - `app/src/main/cpp/samp/vendor/raknet/SAMP/SAMPRPC.cpp`
 - `app/src/main/cpp/samp/net/scriptrpc.cpp`
 - `app/src/main/cpp/samp/net/netrpc.cpp`
+- `app/src/main/cpp/samp/main.cpp`
 - `app/src/main/cpp/samp/java/jniutil.h`
 - `app/src/main/cpp/samp/java/jniutil.cpp`
 - `app/src/main/java/com/lurion/rp/SAMP.java`
 - `app/src/main/cpp/samp/net/netgame.cpp`
 
-**Still incomplete:** custom skins still do not render. The branch now sends the 0.3.DL-R1 handshake (`4062`) and reads the extra DL custom-model fields in the listed player, spawn, actor, and object RPCs. The downloader stores verified files, but does not yet skip already-cached files, notify native code when each download finishes, wait for all files, send RPC 184, or process RPC 185. DFF/TXD are not registered with RenderWare and custom IDs are not yet applied to local/remote players or actors. The GTA engine model tables remain unchanged.
+**Still incomplete:** custom skins still do not render. The branch now sends the 0.3.DL-R1 handshake (`4062`) and reads the extra DL custom-model fields in the listed player, spawn, actor, and object RPCs. The downloader stores verified files, notifies native code when each download finishes, waits for the metadata-declared files, sends RPC 184, and records RPC 185. It does not yet skip already-cached files or load the assets into RenderWare. DFF/TXD are not registered with RenderWare and custom IDs are not yet applied to local/remote players or actors. The GTA engine model tables remain unchanged.
 
 Although the handshake and selected packet layouts now speak 0.3.DL-R1, do not treat the artwork feature as complete or test against a production server yet. No Android build has been run for this branch.
