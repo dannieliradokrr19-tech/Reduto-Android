@@ -523,6 +523,12 @@ static void ScrCustomModelRequest(RPCParameters* rpcParams)
 }
 
 
+static void ScrCustomModelDownloadCompleted(RPCParameters* rpcParams)
+{
+    CCustomModelRegistry::MarkDownloadCompleted();
+    FLog("[CustomModels] server confirmed download completion (RPC 185)");
+}
+
 static void ScrCustomModelUrl(RPCParameters* rpcParams)
 {
     if (!rpcParams || !rpcParams->input || rpcParams->numberOfBitsOfData < 56)
@@ -2185,6 +2191,7 @@ void RegisterScriptRPCs(RakClientInterface *pRakClient)
 	// open.mp 0.3.DL custom model metadata
 	pRakClient->RegisterAsRemoteProcedureCall(&RPC_CustomModelRequest, ScrCustomModelRequest);
 	pRakClient->RegisterAsRemoteProcedureCall(&RPC_CustomModelUrl, ScrCustomModelUrl);
+	pRakClient->RegisterAsRemoteProcedureCall(&RPC_CustomModelDownloadCompleted, ScrCustomModelDownloadCompleted);
 	// RPC_SetPlayerVirtualWorld - 03DL only
 }
 
@@ -2192,6 +2199,7 @@ void UnregisterScriptRPCs(RakClientInterface *pRakClient)
 {
 	pRakClient->UnregisterAsRemoteProcedureCall(&RPC_CustomModelRequest);
 	pRakClient->UnregisterAsRemoteProcedureCall(&RPC_CustomModelUrl);
+	pRakClient->UnregisterAsRemoteProcedureCall(&RPC_CustomModelDownloadCompleted);
 	LOGI("Unregistering script RPC's..");
 
 	pRakClient->UnregisterAsRemoteProcedureCall(&RPC_ScrSetMapIcon);
