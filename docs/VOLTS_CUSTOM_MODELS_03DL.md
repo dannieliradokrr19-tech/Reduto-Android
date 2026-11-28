@@ -22,7 +22,7 @@ The DFF top-level RenderWare chunk length matches the physical file size (`file_
 
 ## Compatibility facts
 
-This Android client currently identifies itself as SA-MP 0.3.7 (version `4057`) during the connection handshake. The open.mp artwork/custom-model flow is gated on 0.3.DL (version `4062`). A client that advertises 0.3.DL must also parse the DL-specific RPCs and packet-layout differences; changing the version number alone is not compatible.
+The Android feature branch now identifies itself as SA-MP 0.3.DL-R1 (version `4062`) and sends the matching challenge token (`challenge ^ 4062`) and version string. The client must parse DL-specific packet layouts as well; changing the version number alone is not compatible.
 
 The artwork flow required for a skin includes:
 
@@ -69,6 +69,8 @@ The Android branch now declares and registers the open.mp 0.3.DL RPCs used by th
 - RPC 183: parses the fixed prefix, file type, checksum, and length-prefixed URL. It rejects unsupported URL schemes and checks that the checksum belongs to a previously received model.
 - Android bridge: downloads the requested file on a two-thread executor into the app-private `SAMP/models` directory. It uses the `SAMP/0.3` User-Agent required by the open.mp built-in artwork web server, enforces the declared size limit, and verifies both exact byte count and CRC-32 before moving the temporary file into the cache.
 
+The connection handshake now advertises `0.3.DL-R1` (version `4062`) and computes the challenge token using the same version value. DL packet compatibility was added for the extra custom-model field in SetPlayerSkin, PlayerStreamIn, SetSpawnInfo, RequestClass response, ShowActor, and CreateObject. For now, these handlers consume and log the custom ID while continuing to use the base GTA model as a fallback.
+
 Files added/changed for this stage:
 - `app/src/main/cpp/samp/game/Models/CustomModelRegistry.h`
 - `app/src/main/cpp/samp/game/Models/CustomModelRegistry.cpp`
@@ -80,6 +82,6 @@ Files added/changed for this stage:
 - `app/src/main/java/com/lurion/rp/SAMP.java`
 - `app/src/main/cpp/samp/net/netgame.cpp`
 
-**Still incomplete:** this does not yet make custom skins render. The client still sends the 0.3.7 handshake version `4057`; it has not been converted to the 0.3.DL handshake `4062` or the associated packet-layout changes. The downloader currently stores verified files but does not yet skip already-cached files, notify native code when a download finishes, send RPC 184, process RPC 185, register DFF/TXD with RenderWare, or apply custom models to local/remote players and actors. The existing 0.3.7 skin handler and fixed engine model tables remain unchanged.
+**Still incomplete:** custom skins still do not render. The branch now sends the 0.3.DL-R1 handshake (`4062`) and reads the extra DL custom-model fields in the listed player, spawn, actor, and object RPCs. The downloader stores verified files, but does not yet skip already-cached files, notify native code when each download finishes, wait for all files, send RPC 184, or process RPC 185. DFF/TXD are not registered with RenderWare and custom IDs are not yet applied to local/remote players or actors. The GTA engine model tables remain unchanged.
 
-Do not advertise the client as 0.3.DL-compatible or test this against a production server yet. No Android build has been run for this branch.
+Although the handshake and selected packet layouts now speak 0.3.DL-R1, do not treat the artwork feature as complete or test against a production server yet. No Android build has been run for this branch.
