@@ -153,3 +153,5 @@ int RPC_SetPlayerSkillLevel = 34;
 // open.mp 0.3.DL custom model metadata
 int RPC_CustomModelRequest = 179;
 int RPC_CustomModelUrl = 183;
+int RPC_CustomModelRequestDFF = 181;
+int RPC_CustomModelRequestTXD = 182;
