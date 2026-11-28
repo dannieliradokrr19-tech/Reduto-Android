@@ -22,7 +22,7 @@ The DFF top-level RenderWare chunk length matches the physical file size (`file_
 
 ## Compatibility facts
 
-The Android feature branch now identifies itself as SA-MP 0.3.DL-R1 (version `4062`) and sends the matching challenge token (`challenge ^ 4062`) and version string. This branch is now intended for an open.mp server with 0.3.DL support; do not expect compatibility with legacy SA-MP 0.3.7-only servers. The client must parse DL-specific packet layouts as well; changing the version number alone is not compatible.
+The Android feature branch now identifies itself as SA-MP 0.3.DL-R1 (version `4062`) and sends the matching challenge token (`challenge ^ 4062`) and version string. This branch is now intended for an open.mp server with 0.3.DL support; do not expect compatibility with legacy SA-MP 0.3.7-only servers. The client also parses the DL-specific packet layouts described below; changing the version number alone is not compatible.
 
 The artwork flow required for a skin includes:
 
@@ -35,9 +35,7 @@ The artwork flow required for a skin includes:
 
 ## Current implementation status
 
-This file is a test-asset record and protocol checklist only. It does **not** claim that the Android client already downloads or renders custom models. The current client still has the 0.3.7 handshake and fixed GTA model tables; the complete DL transport, cache, RenderWare registration, and remote-player skin mapping still need to be implemented and tested before this model can be enabled safely.
-
-Do not increase model-array limits or send custom IDs to `SetPlayerSkin` until those parts are in place: the existing model-info and streaming tables are fixed-size and use engine memory layouts.
+This file is a test-asset record and protocol checklist. The branch now contains DL transport and verified file-download groundwork, but it still does **not** render custom models. Do not increase model-array limits or pass custom IDs into vanilla GTA model APIs: the engine model-info and streaming tables are fixed-size and use engine-owned memory layouts.
 
 
 ## Safe TXD header repair candidate
@@ -85,6 +83,12 @@ Files added/changed for this stage:
 - `app/src/main/java/com/lurion/rp/SAMP.java`
 - `app/src/main/cpp/samp/net/netgame.cpp`
 
-**Still incomplete:** custom skins still do not render. The branch now sends the 0.3.DL-R1 handshake (`4062`) and reads the extra DL custom-model fields in the listed player, spawn, actor, and object RPCs. The downloader stores verified files, notifies native code when each download finishes, waits for the metadata-declared files, sends RPC 184, and records RPC 185. It skips cache entries only after checking their declared size and CRC-32, and deduplicates concurrent requests for the same file. It still does not load the assets into RenderWare. DFF/TXD are not registered with RenderWare and custom IDs are not yet applied to local/remote players or actors. The GTA engine model tables remain unchanged.
+**Still incomplete:** custom skins still do not render. The branch sends the 0.3.DL-R1 handshake (`4062`) and consumes the extra DL custom-model fields in the listed player, spawn, actor, and object RPCs. The downloader stores verified files, notifies native code after each download, waits for the metadata-declared files, sends RPC 184, and records RPC 185. Cache entries are reused only after size and CRC-32 checks; concurrent requests for the same file are deduplicated. The files are **not** loaded into RenderWare, and custom IDs are not applied to local/remote players or actors.
+
+### Engine model-table constraint discovered during implementation
+
+The current Android client defines `TOTAL_DFF_MODEL_IDS = 20000`; `CModelInfo::ms_modelInfoPtrs` therefore has valid indexes `0..19999`. The vanilla ped lookup (`IsPedModel`) previously allowed index `20000`, which was one past the end. That off-by-one guard has now been corrected to reject every index greater than or equal to `CModelInfo::NUM_MODEL_INFOS`. Custom open.mp IDs such as `20001` must remain protocol/registry IDs and must never be used as direct indexes into this vanilla table.
+
+A real renderer stage needs an explicit custom-ID-to-runtime-slot allocator, safe DFF/TXD registration and lifetime management, and a verified RenderWare loading path. Simply increasing `TOTAL_DFF_MODEL_IDS` is unsafe because the game library owns fixed-size arrays and code expects their original memory layout. Until that allocator/loader exists, player and actor handlers deliberately retain their base-GTA fallback.
 
 Although the handshake and selected packet layouts now speak 0.3.DL-R1, do not treat the artwork feature as complete or test against a production server yet. No Android build has been run for this branch.
