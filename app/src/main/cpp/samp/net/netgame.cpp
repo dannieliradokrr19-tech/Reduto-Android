@@ -2,6 +2,7 @@
 #include "../game/game.h"
 #include <atomic>
 #include "netgame.h"
+#include "../game/Models/CustomModelRegistry.h"
 #include "../cef/CEFBridge.h"
 #include "../gui/gui.h"
 #include "../gui/nexion_minimap.h"
@@ -50,6 +51,7 @@ extern CJavaWrapper *pJavaWrapper;
 
 CNetGame::CNetGame(const char* szHostOrIp, int iPort, const char *szPlayerName, const char* szPass)
 {
+	CCustomModelRegistry::Clear();
 	FLog("CNetGame initializing..");
 
 	// voice
