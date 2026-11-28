@@ -1,6 +1,7 @@
 ﻿#include <jni.h>
 #include <pthread.h>
 #include <atomic>
+#include <string>
 #include <syscall.h>
 
 #include "main.h"
