@@ -222,6 +222,7 @@ void ScrCreateObject(RPCParameters* rpcParams)
 
 	OBJECTID ObjectID;
 	int iModel;
+	uint32_t customModelId = 0;
 	CVector vecPos;
 	CVector vecRot;
 	float fDrawDistance;
@@ -229,8 +230,9 @@ void ScrCreateObject(RPCParameters* rpcParams)
 	OBJECTID AttachedObjectID;
 	VEHICLEID AttachedVehicleID;
 	RakNet::BitStream bsData(Data, (iBitLength / 8) + 1, false);
-	bsData.Read(ObjectID);
-	bsData.Read(iModel);
+	// 0.3.DL R1 inserts CustomModelID immediately after the base model ID.
+	if (!bsData.Read(ObjectID) || !bsData.Read(iModel) ||
+		!bsData.Read(customModelId)) return;
 	bsData.Read(vecPos.x);
 	bsData.Read(vecPos.y);
 	bsData.Read(vecPos.z);
