@@ -158,3 +158,5 @@ extern int RPC_CustomModelRequest;
 extern int RPC_CustomModelUrl;
 extern int RPC_CustomModelRequestDFF;
 extern int RPC_CustomModelRequestTXD;
+extern int RPC_CustomModelFinishDownload;
+extern int RPC_CustomModelDownloadCompleted;
