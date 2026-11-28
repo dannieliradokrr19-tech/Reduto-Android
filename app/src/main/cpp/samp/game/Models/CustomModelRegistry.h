@@ -37,6 +37,8 @@ public:
     static bool GetFileSizeForChecksum(uint32_t checksum, uint8_t fileType, uint32_t& size);
     static bool MarkFileReady(uint32_t checksum, uint8_t fileType, const std::string& path);
     static bool GetReadyFilePath(uint32_t checksum, uint8_t fileType, std::string& path);
+    static bool GetReadyModelFiles(int32_t modelId, tCustomModelInfo& info,
+                                   std::string& dffPath, std::string& txdPath);
     static bool TryMarkFinishSent();
     static void MarkDownloadCompleted();
     static bool IsDownloadCompleted();
