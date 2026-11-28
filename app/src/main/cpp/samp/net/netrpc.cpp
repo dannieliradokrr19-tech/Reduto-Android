@@ -343,11 +343,24 @@ void RequestClass(RPCParameters *rpcParams)
 
 	RakNet::BitStream bsData(Data, (iBitLength / 8) + 1, false);
 	uint8_t byteRequestOutcome = 0;
-	PLAYER_SPAWN_INFO SpawnInfo;
+	PLAYER_SPAWN_INFO SpawnInfo = {};
+	uint32_t customSkinId = 0;
 	CLocalPlayer *pLocalPlayer = pNetGame->GetPlayerPool()->GetLocalPlayer();
 
-	bsData.Read(byteRequestOutcome);
-	bsData.Read((char*)&SpawnInfo, sizeof(PLAYER_SPAWN_INFO));
+	if (!bsData.Read(byteRequestOutcome)) return;
+	if (byteRequestOutcome) {
+		// 0.3.DL R1 response inserts custom skin ID after base skin.
+		if (!bsData.Read(SpawnInfo.byteTeam) || !bsData.Read(SpawnInfo.iSkin) ||
+			!bsData.Read(customSkinId) || !bsData.Read(SpawnInfo.unk) ||
+			!bsData.Read(SpawnInfo.vecPos.x) || !bsData.Read(SpawnInfo.vecPos.y) ||
+			!bsData.Read(SpawnInfo.vecPos.z) || !bsData.Read(SpawnInfo.fRotation) ||
+			!bsData.Read(SpawnInfo.iSpawnWeapons[0]) ||
+			!bsData.Read(SpawnInfo.iSpawnWeapons[1]) ||
+			!bsData.Read(SpawnInfo.iSpawnWeapons[2]) ||
+			!bsData.Read(SpawnInfo.iSpawnWeaponsAmmo[0]) ||
+			!bsData.Read(SpawnInfo.iSpawnWeaponsAmmo[1]) ||
+			!bsData.Read(SpawnInfo.iSpawnWeaponsAmmo[2])) return;
+	}
 
 	Log::addParameter("byteRequestOutcome", byteRequestOutcome);
 	Log::addParameter("SpawnInfo.byteTeam", SpawnInfo.byteTeam);
@@ -1379,9 +1392,17 @@ void ShowActor(RPCParameters* rpcParams)
 	CActorPool* pActorPool = pNetGame->GetActorPool();
 	if (!pActorPool) return;
 
-	NEW_ACTOR newActor;
+	NEW_ACTOR newActor = {};
+	uint32_t customSkinId = 0;
 	RakNet::BitStream bsData(Data, (iBitLength / 8) + 1, false);
-	bsData.Read((char*)& newActor, sizeof(NEW_ACTOR));
+	// 0.3.DL R1 inserts a custom model ID after the actor's base skin.
+	if (!bsData.Read(newActor.ActorID) || !bsData.Read(newActor.iSkin) ||
+		!bsData.Read(customSkinId) || !bsData.Read(newActor.vecPos.x) ||
+		!bsData.Read(newActor.vecPos.y) || !bsData.Read(newActor.vecPos.z) ||
+		!bsData.Read(newActor.fAngle) || !bsData.Read(newActor.fHealth) ||
+		!bsData.Read(newActor.bInvulnerable)) return;
+	FLog("[CustomModels] ShowActor id=%u base=%d custom=%u",
+		static_cast<unsigned int>(newActor.ActorID), newActor.iSkin, customSkinId);
 
 	if (IsValidPedModel(newActor.iSkin))
 	{
