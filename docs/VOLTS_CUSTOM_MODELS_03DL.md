@@ -111,3 +111,16 @@ The probe logs `FOUND` or `NOT_FOUND` for the corresponding Itanium C++ symbol n
 The stock GTA TXD loading pattern found in GTA source uses a filename stream, finds the `rwID_TEXDICTIONARY` chunk, calls `RwTexDictionaryGtaStreamRead`, and closes the stream. This is useful as a reference for the missing Android wrapper, not proof that the Android binary exports the same entry points. The DFF reader and the safe runtime model-slot lifecycle remain unresolved.
 
 Although the handshake and selected packet layouts now speak 0.3.DL-R1, do not treat the artwork feature as complete or test against a production server yet. No Android build has been run for this branch.
+
+
+### Next safe step — inspect the exact Android game binary
+
+Before implementing the DFF/TXD reader, inspect the `libGTASA.so` shipped with the target Android client. The source tree alone does not prove that candidate GTA RenderWare functions are exported with the expected ABI, nor does it identify a safe runtime model-info slot.
+
+A read-only inspection helper was added:
+
+```bash
+python3 tools/inspect_gtasa_model_symbols.py /path/to/libGTASA.so --output /path/to/gtasa-model-symbols.txt
+```
+
+The report records the ELF architecture, build ID, and matching RenderWare/model-management symbol-table entries. It does not load, call, or patch the game library. Use the report together with the exact client build before implementing any function binding or runtime-slot allocation.
