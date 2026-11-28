@@ -1,6 +1,7 @@
 #include "../../main.h"
 #include "RenderWare.h"
 #include "../vendor/armhook//patch.h"
+#include <dlfcn.h>
 
 RsGlobalType* RsGlobal;
 
@@ -122,4 +123,19 @@ void InitRenderWareFunctions()
 	*(void **)(&RtPNGImageRead)					= (void*)(CHook::getSym("_Z14RtPNGImageReadPKc"));
 
 	*(void**)(&RwTextureDestroy) 				= (void*)(CHook::getSym("_Z16RwTextureDestroyP9RwTexture"));
+
+	// Optional GTA/RenderWare stream readers used by the custom-model loader.
+	// Use dlsym directly: CHook::getSym exits the process when a symbol is absent.
+	// These are diagnostics only; no function pointer is called until its ABI and
+	// behavior are verified against the exact libGTASA build.
+	const char* optionalModelSymbols[] = {
+		"_Z20RpClumpGtaStreamReadP8RwStream",
+		"_Z28RwTexDictionaryGtaStreamReadP8RwStream",
+		"_Z17RwStreamFindChunkP8RwStreamjPjS1_"
+	};
+	for (const char* symbol : optionalModelSymbols) {
+		void* address = CHook::lib ? dlsym(CHook::lib, symbol) : nullptr;
+		FLog("[VoltsModels] optional symbol %s: %s", symbol,
+			address ? "FOUND" : "NOT_FOUND");
+	}
 }
