@@ -121,10 +121,23 @@ void ScrSetSpawnInfo(RPCParameters *rpcParams)
 	unsigned char * Data = reinterpret_cast<unsigned char *>(rpcParams->input);
 	int iBitLength = rpcParams->numberOfBitsOfData;
 
-	PLAYER_SPAWN_INFO spawnInfo;
+	PLAYER_SPAWN_INFO spawnInfo = {};
+	uint32_t customSkinId = 0;
 	RakNet::BitStream bsData(Data, (iBitLength / 8) + 1, false);
-	bsData.Read((char*)&spawnInfo, sizeof(PLAYER_SPAWN_INFO));
 
+	// 0.3.DL R1 adds a uint32 custom skin ID after the base skin.
+	if (!bsData.Read(spawnInfo.byteTeam) || !bsData.Read(spawnInfo.iSkin) ||
+		!bsData.Read(customSkinId) || !bsData.Read(spawnInfo.unk) ||
+		!bsData.Read(spawnInfo.vecPos.x) || !bsData.Read(spawnInfo.vecPos.y) ||
+		!bsData.Read(spawnInfo.vecPos.z) || !bsData.Read(spawnInfo.fRotation) ||
+		!bsData.Read(spawnInfo.iSpawnWeapons[0]) ||
+		!bsData.Read(spawnInfo.iSpawnWeapons[1]) ||
+		!bsData.Read(spawnInfo.iSpawnWeapons[2]) ||
+		!bsData.Read(spawnInfo.iSpawnWeaponsAmmo[0]) ||
+		!bsData.Read(spawnInfo.iSpawnWeaponsAmmo[1]) ||
+		!bsData.Read(spawnInfo.iSpawnWeaponsAmmo[2])) return;
+
+	FLog("[CustomModels] SetSpawnInfo base=%d custom=%u", spawnInfo.iSkin, customSkinId);
 	pNetGame->GetPlayerPool()->GetLocalPlayer()->SetSpawnInfo(&spawnInfo);
 
 	return;
@@ -568,11 +581,15 @@ void ScrSetPlayerSkin(RPCParameters* rpcParams)
 	CPlayerPool* pPlayerPool = pNetGame->GetPlayerPool();
 	if (!pPlayerPool) return;
 
-	int iPlayerID;
-	int iModel;
+	PLAYERID iPlayerID;
+	uint32_t iModel = 0;
+	uint32_t customSkinId = 0;
 	RakNet::BitStream bsData(Data, (iBitLength / 8) + 1, false);
-	bsData.Read(iPlayerID);
-	bsData.Read(iModel);
+	// 0.3.DL R1: uint16 player ID, base skin, then custom skin ID.
+	if (!bsData.Read(iPlayerID) || !bsData.Read(iModel) ||
+		!bsData.Read(customSkinId)) return;
+	FLog("[CustomModels] SetPlayerSkin player=%u base=%u custom=%u",
+		static_cast<unsigned int>(iPlayerID), iModel, customSkinId);
 
 	if (IsValidPedModel(iModel))
 	{
