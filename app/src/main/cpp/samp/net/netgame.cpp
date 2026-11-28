@@ -230,6 +230,14 @@ void CNetGame::Process()
 		time = GetTickCount();
 		bProcess = true;
 	}
+	// RPC 184 is sent once every model file declared by RPC 179 is verified.
+	if (m_pRakClient && CCustomModelRegistry::TryMarkFinishSent()) {
+		RakNet::BitStream bsFinishDownload;
+		m_pRakClient->RPC(&RPC_CustomModelFinishDownload, &bsFinishDownload,
+			HIGH_PRIORITY, RELIABLE_ORDERED, 0, false, UNASSIGNED_NETWORK_ID, nullptr);
+		FLog("[CustomModels] all model files verified; sent RPC 184");
+	}
+
 	if (m_pNetSet->byteHoldTime) {
 		pGame->SetWorldTime(m_pNetSet->byteWorldTime_Hour, m_pNetSet->byteWorldTime_Minute);
 	}
