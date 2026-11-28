@@ -98,4 +98,16 @@ The Android source does expose the generic RenderWare memory-stream API (RwStrea
 The existing TXD wrapper exposes store-slot creation/removal (CTxdStore::AddTxdSlot, RemoveTxdSlot) but no source-level API that reads a TXD file from the verified Java cache path. The checked-in RenderWare headers declare generic stream operations, but the searched headers do not declare a matching clump/TXD stream-read entry point for this Android build. Therefore this stage does not guess mangled symbols, libGTASA offsets, model-table slots, or TXD pool internals. The next implementation must first identify and verify the exact Android GTA functions and their expected stream format, then test them against the supplied DFF and a structurally repaired TXD candidate.
  Simply increasing `TOTAL_DFF_MODEL_IDS` is unsafe because the game library owns fixed-size arrays and code expects their original memory layout. Until that allocator/loader exists, player and actor handlers deliberately retain their base-GTA fallback.
 
+### Optional RenderWare loader symbol probe
+
+`RenderWare.cpp` now performs a non-fatal `dlsym` diagnostic during RenderWare initialization for three candidate entry points:
+
+- `RpClumpGtaStreamRead(RwStream*)` — candidate DFF clump reader.
+- `RwTexDictionaryGtaStreamRead(RwStream*)` — candidate GTA TXD dictionary reader.
+- `RwStreamFindChunk(RwStream*, type, length, version)` — chunk lookup needed before reading a TXD dictionary.
+
+The probe logs `FOUND` or `NOT_FOUND` for the corresponding Itanium C++ symbol names. It deliberately uses `dlsym` directly rather than `CHook::getSym`, because the latter terminates the process when a symbol is missing. **No candidate function is called yet.** A symbol being present is not proof that its ABI, calling convention, stream expectations, or behavior match this client build; those must be verified before wiring a loader.
+
+The stock GTA TXD loading pattern found in GTA source uses a filename stream, finds the `rwID_TEXDICTIONARY` chunk, calls `RwTexDictionaryGtaStreamRead`, and closes the stream. This is useful as a reference for the missing Android wrapper, not proof that the Android binary exports the same entry points. The DFF reader and the safe runtime model-slot lifecycle remain unresolved.
+
 Although the handshake and selected packet layouts now speak 0.3.DL-R1, do not treat the artwork feature as complete or test against a production server yet. No Android build has been run for this branch.
