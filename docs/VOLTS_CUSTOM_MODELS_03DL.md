@@ -60,16 +60,26 @@ python -m unittest discover -s tools/tests -v
 ```
 
 
-## Android client implementation — metadata stage
+## Android client implementation — metadata and download groundwork
 
-The Android branch now declares RPC 179 (`RPC_CustomModelRequest`), registers a handler for the open.mp 0.3.DL `ModelRequest` packet, parses the fields in protocol order, and stores validated metadata in `CCustomModelRegistry`. The registry accepts skin IDs 20001–30000 and object IDs -30000–-1000, rejects unknown model types, invalid base IDs, empty/oversized files, and unreasonable model counts. Metadata is cleared when a new network game instance is created.
+The Android branch now declares and registers the open.mp 0.3.DL RPCs used by the initial artwork exchange:
 
-Files added/changed:
+- RPC 179: parses the model metadata in wire order and stores validated records in `CCustomModelRegistry`.
+- RPC 181 and RPC 182: sends DFF/TXD file requests using the checksums from the metadata.
+- RPC 183: parses the fixed prefix, file type, checksum, and length-prefixed URL. It rejects unsupported URL schemes and checks that the checksum belongs to a previously received model.
+- Android bridge: downloads the requested file on a two-thread executor into the app-private `SAMP/models` directory. It uses the `SAMP/0.3` User-Agent required by the open.mp built-in artwork web server, enforces the declared size limit, and verifies both exact byte count and CRC-32 before moving the temporary file into the cache.
+
+Files added/changed for this stage:
 - `app/src/main/cpp/samp/game/Models/CustomModelRegistry.h`
 - `app/src/main/cpp/samp/game/Models/CustomModelRegistry.cpp`
 - `app/src/main/cpp/samp/vendor/raknet/SAMP/SAMPRPC.h`
 - `app/src/main/cpp/samp/vendor/raknet/SAMP/SAMPRPC.cpp`
 - `app/src/main/cpp/samp/net/scriptrpc.cpp`
+- `app/src/main/cpp/samp/java/jniutil.h`
+- `app/src/main/cpp/samp/java/jniutil.cpp`
+- `app/src/main/java/com/lurion/rp/SAMP.java`
 - `app/src/main/cpp/samp/net/netgame.cpp`
 
-**Scope warning:** this is only the metadata receive/validation stage. It does not yet implement the 0.3.DL handshake, RPC 181/182 file requests, RPC 183 URL handling, HTTP download/cache, CRC verification, RPC 184/185 completion, RenderWare registration, or custom-skin application to local/remote players. The existing 0.3.7 skin handler and fixed engine model tables are intentionally unchanged. Do not advertise the client as 0.3.DL-compatible and do not test this against a production server yet. An Android build has not been run for this branch.
+**Still incomplete:** this does not yet make custom skins render. The client still sends the 0.3.7 handshake version `4057`; it has not been converted to the 0.3.DL handshake `4062` or the associated packet-layout changes. The downloader currently stores verified files but does not yet skip already-cached files, notify native code when a download finishes, send RPC 184, process RPC 185, register DFF/TXD with RenderWare, or apply custom models to local/remote players and actors. The existing 0.3.7 skin handler and fixed engine model tables remain unchanged.
+
+Do not advertise the client as 0.3.DL-compatible or test this against a production server yet. No Android build has been run for this branch.
