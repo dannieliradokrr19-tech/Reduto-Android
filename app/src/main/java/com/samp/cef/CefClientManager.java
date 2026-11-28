@@ -28,6 +28,12 @@ public final class CefClientManager {
     private WebView browser;
     private FrameLayout embedOverlay;
     private WebView embedBrowser;
+    // Loja Volts RP
+    private FrameLayout storeOverlay;
+    private WebView storeBrowser;
+    private boolean storeReady;
+    private static final String STORE_URL =
+    "https://gitdanhuby.github.io/volts-rp-CSite/store.html";
     private boolean embedReady;
     private String pendingEmbedData;
     private final Handler embedHandler = new Handler(Looper.getMainLooper());
@@ -99,6 +105,69 @@ public final class CefClientManager {
             embedOverlay.addView(embedBrowser, new FrameLayout.LayoutParams(-1, -1));
             ((ViewGroup)decor).addView(embedOverlay, new ViewGroup.LayoutParams(-1, -1));
             embedOverlay.setVisibility(View.GONE);
+            // ======================================
+// VOLTS RP - INTERFACE DA LOJA
+// ======================================
+
+storeOverlay = new FrameLayout(activity);
+storeOverlay.setBackgroundColor(Color.TRANSPARENT);
+
+storeBrowser = new WebView(activity);
+storeBrowser.setBackgroundColor(Color.TRANSPARENT);
+
+WebSettings storeSettings = storeBrowser.getSettings();
+storeSettings.setJavaScriptEnabled(true);
+storeSettings.setDomStorageEnabled(true);
+storeSettings.setAllowFileAccess(false);
+
+storeBrowser.addJavascriptInterface(
+    new Bridge(),
+    "AndroidCefBridge"
+);
+
+storeBrowser.addJavascriptInterface(
+    new StoreBridge(),
+    "AndroidStoreBridge"
+);
+
+storeBrowser.setWebChromeClient(new WebChromeClient());
+
+storeBrowser.setWebViewClient(new WebViewClient() {
+    @Override
+    public void onPageFinished(WebView view, String url) {
+        storeReady = true;
+
+        String script =
+            "(function(){" +
+            "window.cef=window.cef||{};" +
+            "window.cef.emit=function(n,d){" +
+            "AndroidCefBridge.sendEvent(String(n),typeof d==='string'?d:JSON.stringify(d||''));" +
+            "};" +
+            "window.cef.on=function(n,f){" +
+            "window.addEventListener(n,function(e){f(e.detail);});" +
+            "};" +
+            "window.Cef=window.Cef||{};" +
+            "window.Cef.sendEvent=function(n,d){" +
+            "AndroidCefBridge.sendEvent(String(n),typeof d==='string'?d:JSON.stringify(d==null?'':d));" +
+            "};" +
+            "})();";
+
+        view.evaluateJavascript(script, null);
+        Log.i(TAG, "Loja Volts RP carregada.");
+    }
+});
+
+storeOverlay.addView(
+    storeBrowser,
+    new FrameLayout.LayoutParams(-1, -1)
+);
+
+((ViewGroup) activity.getWindow().getDecorView()).addView(
+    storeOverlay,
+    new ViewGroup.LayoutParams(-1, -1)
+);
+
+storeOverlay.setVisibility(View.GONE);
             embedBrowser.loadDataWithBaseURL("https://volts.local/", buildEmbedHtml(), "text/html", "UTF-8", null);
         });
     }
@@ -154,6 +223,46 @@ public void onPageFinished(WebView v, String u) {
             browser.loadUrl(url); overlay.setVisibility(View.VISIBLE); setFocusInternal(focus);
         });
     }
+
+    private void openStore() {
+    activity.runOnUiThread(() -> {
+        if (storeOverlay == null || storeBrowser == null) {
+            Log.e(TAG, "Interface da loja não foi inicializada.");
+            return;
+        }
+
+        storeOverlay.setVisibility(View.VISIBLE);
+
+        if (!storeReady) {
+            storeBrowser.loadUrl(STORE_URL);
+        } else {
+            storeBrowser.evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent('volts:storeShow'));",
+                null
+            );
+        }
+
+        Log.i(TAG, "Abrindo loja Volts RP.");
+    });
+}
+
+private void closeStore() {
+    activity.runOnUiThread(() -> {
+        if (storeOverlay != null) {
+            storeOverlay.setVisibility(View.GONE);
+        }
+
+        Log.i(TAG, "Loja Volts RP fechada.");
+    });
+}
+
+private final class StoreBridge {
+    @JavascriptInterface
+    public void close() {
+        closeStore();
+    }
+}
+    
     private void setFocusInternal(boolean value) {
         focused=value;
         if(browser!=null) { browser.setFocusable(value); browser.setFocusableInTouchMode(value); browser.setClickable(value); }
@@ -164,6 +273,17 @@ public void onPageFinished(WebView v, String u) {
     private void setUrl(String url){activity.runOnUiThread(()->{if(browser!=null)browser.loadUrl(url);});}
     private void dispatch(String name,String data) {
         activity.runOnUiThread(() -> {
+
+            if ("volts:storeOpen".equals(name)) {
+                openStore();
+                return;
+            }
+
+            if ("volts:storeClose".equals(name)) {
+                   closeStore();
+                   return;
+            }
+            
             if ("volts:embedShow".equals(name) || "volts:embedHide".equals(name)) {
                 if (embedBrowser == null || embedOverlay == null) return;
                 if (!embedReady) {
@@ -187,11 +307,21 @@ public void onPageFinished(WebView v, String u) {
                 }
                 return;
             }
-            if (browser != null) {
-                String js = "window.dispatchEvent(new CustomEvent(" + JSONObject.quote(name) +
-                    ",{detail:" + JSONObject.quote(data) + "}));";
-                browser.evaluateJavascript(js, null);
-            }
+            String js = "window.dispatchEvent(new CustomEvent(" +
+    JSONObject.quote(name) +
+    ",{detail:" + JSONObject.quote(data) + "}));";
+
+if (browser != null) {
+    browser.evaluateJavascript(js, null);
+}
+
+if (storeBrowser != null &&
+    storeOverlay != null &&
+    storeOverlay.getVisibility() == View.VISIBLE &&
+    storeReady) {
+
+    storeBrowser.evaluateJavascript(js, null);
+}
         });
     }
 
@@ -205,9 +335,19 @@ public void onPageFinished(WebView v, String u) {
             "<body><div id='notice'><div class='iconRow'><div class='icon' id='icon'>!</div></div><div id='card'><div class='head'><div class='title' id='title'>AVISO</div></div><div class='message' id='message'></div><div class='author' id='author'>EQUIPE VOLTS</div><div class='progress'><i id='bar'></i></div></div></div>" +
             "<script>var timer=null;window.addEventListener('volts:embedShow',function(ev){var d=ev.detail||{};if(typeof d==='string'){try{d=JSON.parse(d)}catch(e){d={message:d}}}var color=/^#[0-9a-f]{6}$/i.test(d.color||'')?d.color:'#e5b52d';var notice=document.getElementById('notice');notice.style.setProperty('--accent',color);document.getElementById('icon').textContent=d.icon||'!';var title=d.title||'AVISO';var titleKey=String(title).trim().toLocaleLowerCase('pt-BR');var titleMap={'polícia':'Polícia Volts','policia':'Polícia Volts','prefeitura':'Prefeitura Volts','administração':'Administração Volts','administracao':'Administração Volts'};document.getElementById('title').textContent=titleMap[titleKey]||title;document.getElementById('message').textContent=d.message||'';document.getElementById('author').textContent=d.author||'EQUIPE VOLTS';var ms=Math.max(2000,Math.min(15000,Number(d.duration)||4000));var bar=document.getElementById('bar');bar.style.transition='none';bar.style.transform='scaleX(1)';notice.classList.add('show');requestAnimationFrame(function(){bar.style.transition='transform '+ms+'ms linear';bar.style.transform='scaleX(0)'});if(timer)clearTimeout(timer);timer=setTimeout(function(){notice.classList.remove('show')},ms)});window.addEventListener('volts:embedHide',function(){document.getElementById('notice').classList.remove('show');if(timer)clearTimeout(timer)});</script></body></html>";
     }
-    public void onPause(){hide(); if(browser!=null)browser.onPause(); if(embedOverlay!=null)embedOverlay.setVisibility(View.GONE); if(embedBrowser!=null)embedBrowser.onPause();}
-    public void onResume(){if(browser!=null)browser.onResume(); if(embedBrowser!=null)embedBrowser.onResume();}
-    public void release(){close(); if(embedHideTask!=null)embedHandler.removeCallbacks(embedHideTask); if(embedBrowser!=null){embedBrowser.destroy();embedBrowser=null;} if(embedOverlay!=null){ViewGroup parent=(ViewGroup)embedOverlay.getParent();if(parent!=null)parent.removeView(embedOverlay);embedOverlay=null;} instance=null;}
+    public void onPause(){hide(); if(browser!=null)browser.onPause(); if(embedOverlay!=null)embedOverlay.setVisibility(View.GONE); if(embedBrowser!=null)embedBrowser.onPause(); if (storeBrowser != null) storeBrowser.onPause();
+if (storeOverlay != null) storeOverlay.setVisibility(View.GONE);}
+    public void onResume(){if(browser!=null)browser.onResume(); if(embedBrowser!=null)embedBrowser.onResume(); if (storeBrowser != null) storeBrowser.onResume();}
+    public void release(){close(); if(embedHideTask!=null)embedHandler.removeCallbacks(embedHideTask); if(embedBrowser!=null){embedBrowser.destroy();embedBrowser=null;} if(embedOverlay!=null){ViewGroup parent=(ViewGroup)embedOverlay.getParent();if(parent!=null)parent.removeView(embedOverlay);embedOverlay=null;} if (storeBrowser != null) {
+    storeBrowser.destroy();
+    storeBrowser = null;
+}
+
+if (storeOverlay != null) {
+    ViewGroup parent = (ViewGroup) storeOverlay.getParent();
+    if (parent != null) parent.removeView(storeOverlay);
+    storeOverlay = null;
+} instance=null;}
     private final class Bridge {
         @JavascriptInterface public void sendEvent(String name,String data){nativeSendEvent(name==null?"":name,data==null?"":data);}
     }
