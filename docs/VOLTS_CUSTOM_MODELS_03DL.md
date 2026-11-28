@@ -89,6 +89,13 @@ Files added/changed for this stage:
 
 The current Android client defines `TOTAL_DFF_MODEL_IDS = 20000`; `CModelInfo::ms_modelInfoPtrs` therefore has valid indexes `0..19999`. The vanilla ped lookup (`IsPedModel`) previously allowed index `20000`, which was one past the end. That off-by-one guard has now been corrected to reject every index greater than or equal to `CModelInfo::NUM_MODEL_INFOS`. Custom open.mp IDs such as `20001` must remain protocol/registry IDs and must never be used as direct indexes into this vanilla table.
 
-A real renderer stage needs an explicit custom-ID-to-runtime-slot allocator, safe DFF/TXD registration and lifetime management, and a verified RenderWare loading path. Simply increasing `TOTAL_DFF_MODEL_IDS` is unsafe because the game library owns fixed-size arrays and code expects their original memory layout. Until that allocator/loader exists, player and actor handlers deliberately retain their base-GTA fallback.
+A real renderer stage needs an explicit custom-ID-to-runtime-slot allocator, safe DFF/TXD registration and lifetime management, and a verified RenderWare loading path.
+
+### RenderWare loading-path inspection
+
+The Android source does expose the generic RenderWare memory-stream API (RwStreamOpen, RwStreamRead, and RwStreamClose) and GTA's CStreaming::ConvertBufferToObject(fileBuffer, modelId). However, the latter is an engine streaming conversion routine: its implementation is an address-based call into libGTASA and is designed around the engine's CStreaming resource IDs, load-state bookkeeping, and model-info/TXD stores. It is not a standalone DFF/TXD file loader, and passing an open.mp custom ID (for example, 20001) to it would index outside the vanilla DFF range.
+
+The existing TXD wrapper exposes store-slot creation/removal (CTxdStore::AddTxdSlot, RemoveTxdSlot) but no source-level API that reads a TXD file from the verified Java cache path. The checked-in RenderWare headers declare generic stream operations, but the searched headers do not declare a matching clump/TXD stream-read entry point for this Android build. Therefore this stage does not guess mangled symbols, libGTASA offsets, model-table slots, or TXD pool internals. The next implementation must first identify and verify the exact Android GTA functions and their expected stream format, then test them against the supplied DFF and a structurally repaired TXD candidate.
+ Simply increasing `TOTAL_DFF_MODEL_IDS` is unsafe because the game library owns fixed-size arrays and code expects their original memory layout. Until that allocator/loader exists, player and actor handlers deliberately retain their base-GTA fallback.
 
 Although the handshake and selected packet layouts now speak 0.3.DL-R1, do not treat the artwork feature as complete or test against a production server yet. No Android build has been run for this branch.
