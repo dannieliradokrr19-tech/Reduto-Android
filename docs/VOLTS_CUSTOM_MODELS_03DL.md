@@ -38,3 +38,23 @@ The artwork flow required for a skin includes:
 This file is a test-asset record and protocol checklist only. It does **not** claim that the Android client already downloads or renders custom models. The current client still has the 0.3.7 handshake and fixed GTA model tables; the complete DL transport, cache, RenderWare registration, and remote-player skin mapping still need to be implemented and tested before this model can be enabled safely.
 
 Do not increase model-array limits or send custom IDs to `SetPlayerSkin` until those parts are in place: the existing model-info and streaming tables are fixed-size and use engine memory layouts.
+
+
+## Safe TXD header repair candidate
+
+The repository now includes `tools/repair_rw_chunk_length.py`. It writes a separate output copy, refuses to overwrite the source or an existing destination, checks the expected DFF/TXD top-level chunk type, and changes only the outer chunk-length field. It does not rewrite the uploaded asset or prove that inner RenderWare structures are valid.
+
+For the uploaded test TXD, changing the outer length from 7,340,968 to 7,340,956 makes the top-level declared payload equal the physical payload size. The candidate output CRC-32 is `0A1B4A2C`; the original uploaded file remains unchanged and retains CRC-32 `D4F03408`. This is only a structural-header candidate and still requires a RenderWare-aware parser and in-game validation before use.
+
+Example (run from the repository root):
+
+```bash
+python tools/repair_rw_chunk_length.py /path/to/turquia.txd /path/to/turquia_corrigido_candidato.txd
+python tools/validate_rw_model.py /path/to/turquia_corrigido_candidato.txd
+```
+
+Unit tests are in `tools/tests/test_repair_rw_chunk_length.py` and can be run with:
+
+```bash
+python -m unittest discover -s tools/tests -v
+```
