@@ -25,7 +25,8 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
     private final java.util.concurrent.ExecutorService mModelDownloadExecutor =
             java.util.concurrent.Executors.newFixedThreadPool(2);
     private final java.util.Set<String> mModelDownloadsInFlight =
-            java.util.concurrent.ConcurrentHashMap.newKeySet();
+            java.util.Collections.newSetFromMap(
+                    new java.util.concurrent.ConcurrentHashMap<String, Boolean>());
     private static SAMP instance;
 
     private DialogManager mDialog;
@@ -305,7 +306,7 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
         }
 
         final String downloadKey = fileType + ":" +
-                Integer.toUnsignedString(checksum);
+                Integer.toHexString(checksum);
         if (!mModelDownloadsInFlight.add(downloadKey)) {
             Log.i(TAG, "[CustomModels] Duplicate download request ignored: " + downloadKey);
             return;
