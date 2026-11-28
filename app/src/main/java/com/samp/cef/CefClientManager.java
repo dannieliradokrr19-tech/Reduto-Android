@@ -33,7 +33,7 @@ public final class CefClientManager {
     private WebView storeBrowser;
     private boolean storeReady;
     private static final String STORE_URL =
-    "https://gitdanhuby.github.io/volts-rp-CSite/store.html";
+    "https://dannieliradokrr19-tech.github.io/volts-rp-CSite/store.html?utm_source=chatgpt.com";
     private boolean embedReady;
     private String pendingEmbedData;
     private final Handler embedHandler = new Handler(Looper.getMainLooper());
