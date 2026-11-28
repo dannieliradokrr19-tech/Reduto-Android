@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feature/volts-custom-models
   workflow_dispatch:
 
 permissions:
