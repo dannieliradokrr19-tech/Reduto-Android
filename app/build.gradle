@@ -76,6 +76,8 @@ android {
 
     buildTypes {
         debug {
+            // Instala em paralelo com a Release, preservando os dados do app principal.
+            applicationIdSuffix ".volts-teste"
             debuggable true
             jniDebuggable false
             minifyEnabled false
