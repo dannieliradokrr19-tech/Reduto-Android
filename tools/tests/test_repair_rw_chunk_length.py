@@ -2,7 +2,9 @@ import pathlib
 import struct
 import tempfile
 import unittest
+import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from repair_rw_chunk_length import repair
 
 
