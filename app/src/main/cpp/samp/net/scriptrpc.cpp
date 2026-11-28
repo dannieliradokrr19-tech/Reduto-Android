@@ -2,11 +2,13 @@
 #include "../game/game.h"
 #include "netgame.h"
 #include "../game/Models/CustomModelRegistry.h"
+#include "../java/jniutil.h"
 #include "../audiostream.h"
 
 extern CGame *pGame;
 extern CNetGame *pNetGame;
 extern CAudioStream* pAudioStream;
+extern CJavaWrapper* pJavaWrapper;
 
 // 0.3.7
 void ScrSetGravity(RPCParameters *rpcParams)
@@ -488,6 +490,59 @@ static void ScrCustomModelRequest(RPCParameters* rpcParams)
 
     FLog("[CustomModels] metadata received: id=%d base=%d dff=%u txd=%u",
          info.newId, info.baseId, info.dffSize, info.txdSize);
+}
+
+
+static void ScrCustomModelUrl(RPCParameters* rpcParams)
+{
+    if (!rpcParams || !rpcParams->input || rpcParams->numberOfBitsOfData < 56)
+        return;
+
+    RakNet::BitStream bsData(
+        reinterpret_cast<unsigned char*>(rpcParams->input),
+        (rpcParams->numberOfBitsOfData / 8) + 1,
+        false
+    );
+
+    uint8_t prefix = 0;
+    uint8_t fileType = 0;
+    uint32_t checksum = 0;
+    uint8_t urlLength = 0;
+    if (!bsData.Read(prefix) || !bsData.Read(fileType) ||
+        !bsData.Read(checksum) || !bsData.Read(urlLength) ||
+        prefix != 6 || (fileType != 1 && fileType != 2) ||
+        urlLength == 0) {
+        FLog("[CustomModels] RPC 183 rejected: malformed URL packet");
+        return;
+    }
+
+    char downloadUrl[256] = {};
+    if (!bsData.Read(downloadUrl, urlLength)) {
+        FLog("[CustomModels] RPC 183 rejected: truncated URL");
+        return;
+    }
+    downloadUrl[urlLength] = '\0';
+
+    if (strncmp(downloadUrl, "http://", 7) != 0 &&
+        strncmp(downloadUrl, "https://", 8) != 0) {
+        FLog("[CustomModels] RPC 183 rejected: unsupported URL scheme");
+        return;
+    }
+
+    uint32_t expectedSize = 0;
+    if (!CCustomModelRegistry::GetFileSizeForChecksum(checksum, fileType, expectedSize)) {
+        FLog("[CustomModels] RPC 183 ignored: checksum %08X is not in model metadata", checksum);
+        return;
+    }
+
+    if (!pJavaWrapper) {
+        FLog("[CustomModels] RPC 183 ignored: Android bridge unavailable");
+        return;
+    }
+
+    FLog("[CustomModels] download URL received: type=%u crc=%08X size=%u",
+         static_cast<unsigned int>(fileType), checksum, expectedSize);
+    pJavaWrapper->DownloadCustomModel(downloadUrl, checksum, expectedSize, fileType);
 }
 
 void ScrSetPlayerSkin(RPCParameters* rpcParams)
@@ -2095,12 +2150,14 @@ void RegisterScriptRPCs(RakClientInterface *pRakClient)
 	pRakClient->RegisterAsRemoteProcedureCall(&RPC_ScrSetActorHealth, ScrSetActorHealth);
 	// open.mp 0.3.DL custom model metadata
 	pRakClient->RegisterAsRemoteProcedureCall(&RPC_CustomModelRequest, ScrCustomModelRequest);
+	pRakClient->RegisterAsRemoteProcedureCall(&RPC_CustomModelUrl, ScrCustomModelUrl);
 	// RPC_SetPlayerVirtualWorld - 03DL only
 }
 
 void UnregisterScriptRPCs(RakClientInterface *pRakClient)
 {
 	pRakClient->UnregisterAsRemoteProcedureCall(&RPC_CustomModelRequest);
+	pRakClient->UnregisterAsRemoteProcedureCall(&RPC_CustomModelUrl);
 	LOGI("Unregistering script RPC's..");
 
 	pRakClient->UnregisterAsRemoteProcedureCall(&RPC_ScrSetMapIcon);
