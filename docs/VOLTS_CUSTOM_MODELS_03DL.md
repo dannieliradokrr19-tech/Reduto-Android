@@ -22,7 +22,7 @@ The DFF top-level RenderWare chunk length matches the physical file size (`file_
 
 ## Compatibility facts
 
-The Android feature branch now identifies itself as SA-MP 0.3.DL-R1 (version `4062`) and sends the matching challenge token (`challenge ^ 4062`) and version string. The client must parse DL-specific packet layouts as well; changing the version number alone is not compatible.
+The Android feature branch now identifies itself as SA-MP 0.3.DL-R1 (version `4062`) and sends the matching challenge token (`challenge ^ 4062`) and version string. This branch is now intended for an open.mp server with 0.3.DL support; do not expect compatibility with legacy SA-MP 0.3.7-only servers. The client must parse DL-specific packet layouts as well; changing the version number alone is not compatible.
 
 The artwork flow required for a skin includes:
 
@@ -77,6 +77,7 @@ Files added/changed for this stage:
 - `app/src/main/cpp/samp/vendor/raknet/SAMP/SAMPRPC.h`
 - `app/src/main/cpp/samp/vendor/raknet/SAMP/SAMPRPC.cpp`
 - `app/src/main/cpp/samp/net/scriptrpc.cpp`
+- `app/src/main/cpp/samp/net/netrpc.cpp`
 - `app/src/main/cpp/samp/java/jniutil.h`
 - `app/src/main/cpp/samp/java/jniutil.cpp`
 - `app/src/main/java/com/lurion/rp/SAMP.java`
