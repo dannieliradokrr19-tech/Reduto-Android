@@ -156,3 +156,5 @@ extern int RPC_EditAttachedObject;
 extern int RPC_EnterEditObject;
 extern int RPC_CustomModelRequest;
 extern int RPC_CustomModelUrl;
+extern int RPC_CustomModelRequestDFF;
+extern int RPC_CustomModelRequestTXD;
