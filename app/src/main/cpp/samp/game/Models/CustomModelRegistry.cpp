@@ -2,6 +2,7 @@
 
 std::unordered_map<int32_t, tCustomModelInfo> CCustomModelRegistry::ms_models;
 std::unordered_map<uint64_t, bool> CCustomModelRegistry::ms_readyFiles;
+std::unordered_map<uint64_t, std::string> CCustomModelRegistry::ms_filePaths;
 uint32_t CCustomModelRegistry::ms_expectedModelCount = 0;
 bool CCustomModelRegistry::ms_finishSent = false;
 bool CCustomModelRegistry::ms_downloadCompleted = false;
@@ -72,13 +73,32 @@ bool CCustomModelRegistry::GetFileSizeForChecksum(uint32_t checksum, uint8_t fil
     return false;
 }
 
-bool CCustomModelRegistry::MarkFileReady(uint32_t checksum, uint8_t fileType)
+bool CCustomModelRegistry::MarkFileReady(uint32_t checksum, uint8_t fileType, const std::string& path)
 {
+    if (path.empty())
+        return false;
+
     std::lock_guard<std::mutex> lock(ms_mutex);
-    const auto it = ms_readyFiles.find(CustomModelFileKey(checksum, fileType));
+    const uint64_t key = CustomModelFileKey(checksum, fileType);
+    const auto it = ms_readyFiles.find(key);
     if (it == ms_readyFiles.end())
         return false;
+
+    ms_filePaths[key] = path;
     it->second = true;
+    return true;
+}
+
+bool CCustomModelRegistry::GetReadyFilePath(uint32_t checksum, uint8_t fileType, std::string& path)
+{
+    std::lock_guard<std::mutex> lock(ms_mutex);
+    const uint64_t key = CustomModelFileKey(checksum, fileType);
+    const auto ready = ms_readyFiles.find(key);
+    const auto file = ms_filePaths.find(key);
+    if (ready == ms_readyFiles.end() || !ready->second || file == ms_filePaths.end())
+        return false;
+
+    path = file->second;
     return true;
 }
 
@@ -115,6 +135,7 @@ void CCustomModelRegistry::Clear()
     std::lock_guard<std::mutex> lock(ms_mutex);
     ms_models.clear();
     ms_readyFiles.clear();
+    ms_filePaths.clear();
     ms_expectedModelCount = 0;
     ms_finishSent = false;
     ms_downloadCompleted = false;
