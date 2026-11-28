@@ -596,17 +596,18 @@ void WorldPlayerAdd(RPCParameters *rpcParams)
 	CPlayerPed *pPlayerPed = nullptr;
 	PLAYERID playerId;
 	uint8_t byteTeam;
-	int iSkin;
+	uint32_t iSkin;
+	uint32_t customSkinId = 0;
 	CVector vecPos;
 	float fRotation;
 	uint32_t dwColor;
 	uint8_t byteFightingStyle;
 	uint16_t wUnkData[11];
 
-	bsData.Read(playerId);
-	bsData.Read(byteTeam);
-	bsData.Read(iSkin);
-	bsData.Read(vecPos.x);
+	// 0.3.DL R1 inserts CustomSkin after the base skin.
+	if (!bsData.Read(playerId) || !bsData.Read(byteTeam) ||
+		!bsData.Read(iSkin) || !bsData.Read(customSkinId) ||
+		!bsData.Read(vecPos.x)) return;
 	bsData.Read(vecPos.y);
 	bsData.Read(vecPos.z);
 	bsData.Read(fRotation);
@@ -617,6 +618,7 @@ void WorldPlayerAdd(RPCParameters *rpcParams)
 	Log::addParameter("playerId", playerId);
 	Log::addParameter("byteTeam", byteTeam);
 	Log::addParameter("iSkin", iSkin);
+	Log::addParameter("customSkinId", customSkinId);
 	Log::addParameter("vecPos.x", vecPos.x);
 	Log::addParameter("vecPos.y", vecPos.y);
 	Log::addParameter("vecPos.z", vecPos.z);
