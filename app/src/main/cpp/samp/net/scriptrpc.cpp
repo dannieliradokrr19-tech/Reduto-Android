@@ -1,6 +1,7 @@
 #include "../main.h"
 #include "../game/game.h"
 #include "netgame.h"
+#include "../game/Models/CustomModelRegistry.h"
 #include "../audiostream.h"
 
 extern CGame *pGame;
@@ -448,6 +449,47 @@ void ScrRemoveBuilding(RPCParameters *rpcParams)
 	RemoveBuilding(iModel, CVector(fX, fY, fZ), fRadius);
 }
 // 0.3.7
+static void ScrCustomModelRequest(RPCParameters* rpcParams)
+{
+    // open.mp ModelRequest fields, in wire order.
+    constexpr unsigned int REQUIRED_BITS = 39u * 8u;
+    if (!rpcParams || !rpcParams->input || rpcParams->numberOfBitsOfData < REQUIRED_BITS)
+        return;
+
+    RakNet::BitStream bsData(
+        reinterpret_cast<unsigned char*>(rpcParams->input),
+        (rpcParams->numberOfBitsOfData / 8) + 1,
+        false
+    );
+
+    tCustomModelInfo info{};
+    if (!bsData.Read(info.poolId) ||
+        !bsData.Read(info.modelCount) ||
+        !bsData.Read(info.type) ||
+        !bsData.Read(info.virtualWorld) ||
+        !bsData.Read(info.baseId) ||
+        !bsData.Read(info.newId) ||
+        !bsData.Read(info.dffChecksum) ||
+        !bsData.Read(info.txdChecksum) ||
+        !bsData.Read(info.dffSize) ||
+        !bsData.Read(info.txdSize) ||
+        !bsData.Read(info.timeOn) ||
+        !bsData.Read(info.timeOff))
+    {
+        FLog("[CustomModels] RPC 179 ignored: incomplete metadata");
+        return;
+    }
+
+    if (!CCustomModelRegistry::Store(info)) {
+        FLog("[CustomModels] RPC 179 ignored: invalid metadata (id=%d type=%u)",
+             info.newId, static_cast<unsigned int>(info.type));
+        return;
+    }
+
+    FLog("[CustomModels] metadata received: id=%d base=%d dff=%u txd=%u",
+         info.newId, info.baseId, info.dffSize, info.txdSize);
+}
+
 void ScrSetPlayerSkin(RPCParameters* rpcParams)
 {
 	unsigned char* Data = reinterpret_cast<unsigned char*>(rpcParams->input);
@@ -2051,11 +2093,14 @@ void RegisterScriptRPCs(RakClientInterface *pRakClient)
 	pRakClient->RegisterAsRemoteProcedureCall(&RPC_ScrSetActorFacingAngle, ScrSetActorFacingAngle);
 	pRakClient->RegisterAsRemoteProcedureCall(&RPC_ScrSetActorPos, ScrSetActorPos);
 	pRakClient->RegisterAsRemoteProcedureCall(&RPC_ScrSetActorHealth, ScrSetActorHealth);
+	// open.mp 0.3.DL custom model metadata
+	pRakClient->RegisterAsRemoteProcedureCall(&RPC_CustomModelRequest, ScrCustomModelRequest);
 	// RPC_SetPlayerVirtualWorld - 03DL only
 }
 
 void UnregisterScriptRPCs(RakClientInterface *pRakClient)
 {
+	pRakClient->UnregisterAsRemoteProcedureCall(&RPC_CustomModelRequest);
 	LOGI("Unregistering script RPC's..");
 
 	pRakClient->UnregisterAsRemoteProcedureCall(&RPC_ScrSetMapIcon);
