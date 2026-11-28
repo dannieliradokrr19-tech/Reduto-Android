@@ -155,3 +155,5 @@ int RPC_CustomModelRequest = 179;
 int RPC_CustomModelUrl = 183;
 int RPC_CustomModelRequestDFF = 181;
 int RPC_CustomModelRequestTXD = 182;
+int RPC_CustomModelFinishDownload = 184;
+int RPC_CustomModelDownloadCompleted = 185;
