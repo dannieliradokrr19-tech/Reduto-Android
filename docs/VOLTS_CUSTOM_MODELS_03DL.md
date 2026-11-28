@@ -83,7 +83,7 @@ Files added/changed for this stage:
 - `app/src/main/java/com/lurion/rp/SAMP.java`
 - `app/src/main/cpp/samp/net/netgame.cpp`
 
-**Still incomplete:** custom skins still do not render. The branch sends the 0.3.DL-R1 handshake (`4062`) and consumes the extra DL custom-model fields in the listed player, spawn, actor, and object RPCs. The downloader stores verified files, notifies native code after each download, waits for the metadata-declared files, sends RPC 184, and records RPC 185. Cache entries are reused only after size and CRC-32 checks; concurrent requests for the same file are deduplicated. The files are **not** loaded into RenderWare, and custom IDs are not applied to local/remote players or actors.
+**Still incomplete:** custom skins still do not render. The branch sends the 0.3.DL-R1 handshake (`4062`) and consumes the extra DL custom-model fields in the listed player, spawn, actor, and object RPCs. The downloader stores verified files, notifies native code after each download, waits for the metadata-declared files, sends RPC 184, and records RPC 185. Cache entries are reused only after size and CRC-32 checks; concurrent requests for the same file are deduplicated. The Java callback now also passes the verified absolute cache path into the native registry, which exposes a thread-safe checksum/type-to-path lookup for the forthcoming loader. The files are **not** loaded into RenderWare yet, and custom IDs are not applied to local/remote players or actors.
 
 ### Engine model-table constraint discovered during implementation
 
