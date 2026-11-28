@@ -32,6 +32,7 @@ public:
 
     static bool Store(const tCustomModelInfo& info);
     static const tCustomModelInfo* Find(int32_t modelId);
+    static bool GetFileSizeForChecksum(uint32_t checksum, uint8_t fileType, uint32_t& size);
     static void Clear();
     static size_t Count();
 
