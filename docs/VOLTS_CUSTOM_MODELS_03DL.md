@@ -58,3 +58,18 @@ Unit tests are in `tools/tests/test_repair_rw_chunk_length.py` and can be run wi
 ```bash
 python -m unittest discover -s tools/tests -v
 ```
+
+
+## Android client implementation — metadata stage
+
+The Android branch now declares RPC 179 (`RPC_CustomModelRequest`), registers a handler for the open.mp 0.3.DL `ModelRequest` packet, parses the fields in protocol order, and stores validated metadata in `CCustomModelRegistry`. The registry accepts skin IDs 20001–30000 and object IDs -30000–-1000, rejects unknown model types, invalid base IDs, empty/oversized files, and unreasonable model counts. Metadata is cleared when a new network game instance is created.
+
+Files added/changed:
+- `app/src/main/cpp/samp/game/Models/CustomModelRegistry.h`
+- `app/src/main/cpp/samp/game/Models/CustomModelRegistry.cpp`
+- `app/src/main/cpp/samp/vendor/raknet/SAMP/SAMPRPC.h`
+- `app/src/main/cpp/samp/vendor/raknet/SAMP/SAMPRPC.cpp`
+- `app/src/main/cpp/samp/net/scriptrpc.cpp`
+- `app/src/main/cpp/samp/net/netgame.cpp`
+
+**Scope warning:** this is only the metadata receive/validation stage. It does not yet implement the 0.3.DL handshake, RPC 181/182 file requests, RPC 183 URL handling, HTTP download/cache, CRC verification, RPC 184/185 completion, RenderWare registration, or custom-skin application to local/remote players. The existing 0.3.7 skin handler and fixed engine model tables are intentionally unchanged. Do not advertise the client as 0.3.DL-compatible and do not test this against a production server yet. An Android build has not been run for this branch.
