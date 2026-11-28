@@ -102,6 +102,41 @@ bool CCustomModelRegistry::GetReadyFilePath(uint32_t checksum, uint8_t fileType,
     return true;
 }
 
+bool CCustomModelRegistry::GetReadyModelFiles(
+    int32_t modelId,
+    tCustomModelInfo& info,
+    std::string& dffPath,
+    std::string& txdPath)
+{
+    std::lock_guard<std::mutex> lock(ms_mutex);
+
+    const auto model = ms_models.find(modelId);
+    if (model == ms_models.end())
+        return false;
+
+    const tCustomModelInfo& storedInfo = model->second;
+    const uint64_t dffKey = CustomModelFileKey(storedInfo.dffChecksum, 1);
+    const uint64_t txdKey = CustomModelFileKey(storedInfo.txdChecksum, 2);
+
+    const auto dffReady = ms_readyFiles.find(dffKey);
+    const auto txdReady = ms_readyFiles.find(txdKey);
+    const auto dffFile = ms_filePaths.find(dffKey);
+    const auto txdFile = ms_filePaths.find(txdKey);
+
+    // Return a complete snapshot only after both files have passed Java-side
+    // size/CRC verification and their native paths have been registered.
+    if (dffReady == ms_readyFiles.end() || !dffReady->second ||
+        txdReady == ms_readyFiles.end() || !txdReady->second ||
+        dffFile == ms_filePaths.end() || txdFile == ms_filePaths.end() ||
+        dffFile->second.empty() || txdFile->second.empty())
+        return false;
+
+    info = storedInfo;
+    dffPath = dffFile->second;
+    txdPath = txdFile->second;
+    return true;
+}
+
 bool CCustomModelRegistry::TryMarkFinishSent()
 {
     std::lock_guard<std::mutex> lock(ms_mutex);
