@@ -346,7 +346,7 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
                     }
                     if (cachedCrc.getValue() == (checksum & 0xffffffffL)) {
                         Log.i(TAG, "[CustomModels] Reusing verified cache entry " + fileName);
-                        nativeOnCustomModelDownloadResult(checksum, fileType, true);
+                        nativeOnCustomModelDownloadResult(checksum, fileType, true, destination.getAbsolutePath());
                         return;
                     }
                     //noinspection ResultOfMethodCallIgnored
@@ -396,10 +396,10 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
 
                 Log.i(TAG, "[CustomModels] Verified and cached " + fileName +
                         " (" + totalBytes + " bytes)");
-                nativeOnCustomModelDownloadResult(checksum, fileType, true);
+                nativeOnCustomModelDownloadResult(checksum, fileType, true, destination.getAbsolutePath());
             } catch (Exception error) {
                 Log.e(TAG, "[CustomModels] Model download failed: " + error.getMessage(), error);
-                nativeOnCustomModelDownloadResult(checksum, fileType, false);
+                nativeOnCustomModelDownloadResult(checksum, fileType, false, null);
                 if (temporaryFile != null && temporaryFile.exists()) {
                     //noinspection ResultOfMethodCallIgnored
                     temporaryFile.delete();
@@ -457,7 +457,7 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
 
     }
 
-    private native void nativeOnCustomModelDownloadResult(int checksum, int fileType, boolean success);
+    private native void nativeOnCustomModelDownloadResult(int checksum, int fileType, boolean success, String filePath);
     private native void initializeSAMP();
     private native void nativeInitializeCef();
 
