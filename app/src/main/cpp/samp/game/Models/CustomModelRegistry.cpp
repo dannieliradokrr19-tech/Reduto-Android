@@ -34,6 +34,22 @@ const tCustomModelInfo* CCustomModelRegistry::Find(int32_t modelId)
     return it == ms_models.end() ? nullptr : &it->second;
 }
 
+bool CCustomModelRegistry::GetFileSizeForChecksum(uint32_t checksum, uint8_t fileType, uint32_t& size)
+{
+    for (const auto& entry : ms_models) {
+        const tCustomModelInfo& info = entry.second;
+        if (fileType == 1 && info.dffChecksum == checksum) {
+            size = info.dffSize;
+            return true;
+        }
+        if (fileType == 2 && info.txdChecksum == checksum) {
+            size = info.txdSize;
+            return true;
+        }
+    }
+    return false;
+}
+
 void CCustomModelRegistry::Clear()
 {
     ms_models.clear();
