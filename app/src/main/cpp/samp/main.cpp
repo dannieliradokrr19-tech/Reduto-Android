@@ -351,23 +351,33 @@ JNIEXPORT void JNICALL Java_com_nexion_online_SAMP_nativeUpdateKeyboardInput(JNI
     pEnv->ReleaseStringUTFChars(text, chars);
 }
 JNIEXPORT void JNICALL Java_com_nexion_online_SAMP_nativeOnCustomModelDownloadResult(
-    JNIEnv* pEnv, jobject thiz, jint checksum, jint fileType, jboolean success)
+    JNIEnv* pEnv, jobject thiz, jint checksum, jint fileType, jboolean success, jstring filePath)
 {
-    if (!success) {
+    if (!success || filePath == nullptr) {
         FLog("[CustomModels] Android download failed: crc=%08X type=%d",
              static_cast<uint32_t>(checksum), static_cast<int>(fileType));
         return;
     }
 
+    const char* pathChars = pEnv->GetStringUTFChars(filePath, nullptr);
+    if (!pathChars) {
+        FLog("[CustomModels] Could not read verified file path: crc=%08X type=%d",
+             static_cast<uint32_t>(checksum), static_cast<int>(fileType));
+        return;
+    }
+
+    const std::string nativePath(pathChars);
+    pEnv->ReleaseStringUTFChars(filePath, pathChars);
+
     if (!CCustomModelRegistry::MarkFileReady(
-            static_cast<uint32_t>(checksum), static_cast<uint8_t>(fileType))) {
+            static_cast<uint32_t>(checksum), static_cast<uint8_t>(fileType), nativePath)) {
         FLog("[CustomModels] Android reported an unknown file: crc=%08X type=%d",
              static_cast<uint32_t>(checksum), static_cast<int>(fileType));
         return;
     }
 
-    FLog("[CustomModels] file verified and marked ready: crc=%08X type=%d",
-         static_cast<uint32_t>(checksum), static_cast<int>(fileType));
+    FLog("[CustomModels] verified model file is ready: crc=%08X type=%d path=%s",
+         static_cast<uint32_t>(checksum), static_cast<int>(fileType), nativePath.c_str());
 }
 
 JNIEXPORT void JNICALL Java_com_nexion_online_ui_dialog_DialogManager_sendDialogResponse(JNIEnv* pEnv, jobject thiz, jint i3, jint i, jint i2, jbyteArray str)
