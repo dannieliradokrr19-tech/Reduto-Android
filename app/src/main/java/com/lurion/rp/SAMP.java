@@ -22,6 +22,8 @@ import com.samp.cef.CefClientManager;
 // @Obfuscate // This line is commented out to prevent method renaming/removal
 public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightProvider.HeightListener {
     private static final String TAG = "SAMP";
+    private final java.util.concurrent.ExecutorService mModelDownloadExecutor =
+            java.util.concurrent.Executors.newFixedThreadPool(2);
     private static SAMP instance;
 
     private DialogManager mDialog;
@@ -286,6 +288,97 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
 
 
     @Override
+
+    /**
+     * Downloads one open.mp 0.3.DL model file into app-private storage.
+     * Metadata comes from the server's RPC 179.
+     */
+    public void downloadCustomModel(final String downloadUrl, final int checksum,
+                                    final int expectedSize, final int fileType) {
+        if (downloadUrl == null || expectedSize <= 0 ||
+                expectedSize > 512 * 1024 * 1024 ||
+                (fileType != 1 && fileType != 2)) {
+            Log.e(TAG, "[CustomModels] Rejected invalid download metadata");
+            return;
+        }
+
+        mModelDownloadExecutor.execute(() -> {
+            java.net.HttpURLConnection connection = null;
+            java.io.File temporaryFile = null;
+            try {
+                java.net.URL url = new java.net.URL(downloadUrl);
+                String scheme = url.getProtocol();
+                if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
+                    throw new java.io.IOException("Unsupported model URL scheme");
+                }
+
+                java.io.File modelDirectory = getExternalFilesDir("SAMP/models");
+                if (modelDirectory == null ||
+                        (!modelDirectory.exists() && !modelDirectory.mkdirs())) {
+                    throw new java.io.IOException("Cannot create private model cache");
+                }
+
+                String extension = fileType == 1 ? ".dff" : ".txd";
+                String fileName = String.format(java.util.Locale.US, "%08X%s",
+                        checksum, extension);
+                java.io.File destination = new java.io.File(modelDirectory, fileName);
+                temporaryFile = new java.io.File(modelDirectory, fileName + ".part");
+
+                connection = (java.net.HttpURLConnection) url.openConnection();
+                connection.setRequestMethod("GET");
+                connection.setConnectTimeout(15000);
+                connection.setReadTimeout(30000);
+                connection.setInstanceFollowRedirects(true);
+                connection.setRequestProperty("User-Agent", "SAMP/0.3");
+
+                int responseCode = connection.getResponseCode();
+                if (responseCode < 200 || responseCode >= 300) {
+                    throw new java.io.IOException("Model server returned HTTP " + responseCode);
+                }
+
+                java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+                long totalBytes = 0;
+                byte[] buffer = new byte[32768];
+                try (java.io.InputStream input = connection.getInputStream();
+                     java.io.FileOutputStream output = new java.io.FileOutputStream(temporaryFile)) {
+                    int count;
+                    while ((count = input.read(buffer)) != -1) {
+                        totalBytes += count;
+                        if (totalBytes > expectedSize || totalBytes > 512L * 1024L * 1024L) {
+                            throw new java.io.IOException("Model download exceeded declared size");
+                        }
+                        crc.update(buffer, 0, count);
+                        output.write(buffer, 0, count);
+                    }
+                    output.getFD().sync();
+                }
+
+                long expectedCrc = checksum & 0xffffffffL;
+                if (totalBytes != expectedSize || crc.getValue() != expectedCrc) {
+                    throw new java.io.IOException("Model size/CRC32 verification failed");
+                }
+
+                if (destination.exists() && !destination.delete()) {
+                    throw new java.io.IOException("Cannot replace cached model file");
+                }
+                if (!temporaryFile.renameTo(destination)) {
+                    throw new java.io.IOException("Cannot finalize cached model file");
+                }
+
+                Log.i(TAG, "[CustomModels] Verified and cached " + fileName +
+                        " (" + totalBytes + " bytes)");
+            } catch (Exception error) {
+                Log.e(TAG, "[CustomModels] Model download failed: " + error.getMessage(), error);
+                if (temporaryFile != null && temporaryFile.exists()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    temporaryFile.delete();
+                }
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        });
+    }
+
     public void onCreate(Bundle savedInstanceState) {
 
         Log.i(TAG, "**** onCreate");
