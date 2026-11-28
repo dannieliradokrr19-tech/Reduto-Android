@@ -16,6 +16,10 @@
 
 The CRC values above were calculated over the exact uploaded file bytes using CRC-32/IEEE (polynomial `0xEDB88320`, initial/final XOR `0xFFFFFFFF`).
 
+### Asset integrity inspection
+
+The DFF top-level RenderWare chunk length matches the physical file size (`file_size - 12`). The TXD top-level chunk declares 7,340,968 bytes after its 12-byte header, while the physical file contains only 7,340,956 bytes after that header: a 12-byte overrun in the declared chunk length. The TXD has **not** been modified in the repository; the mismatch must be resolved and validated with a RenderWare-aware parser or in-game test before distribution. CRC values above refer to the original uploaded bytes.
+
 ## Compatibility facts
 
 This Android client currently identifies itself as SA-MP 0.3.7 (version `4057`) during the connection handshake. The open.mp artwork/custom-model flow is gated on 0.3.DL (version `4062`). A client that advertises 0.3.DL must also parse the DL-specific RPCs and packet-layout differences; changing the version number alone is not compatible.
