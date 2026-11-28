@@ -323,3 +323,28 @@ void CJavaWrapper::HideEditObject() {
 
     env->CallVoidMethod(this->activity, this->s_hideEditObject);
 }
+
+void CJavaWrapper::DownloadCustomModel(const char* url, uint32_t checksum, uint32_t expectedSize, uint8_t fileType)
+{
+    JNIEnv* env = nullptr;
+    if (javaVM->GetEnv((void**)&env, JNI_VERSION_1_6) != JNI_OK || !env) return;
+
+    jclass cls = env->GetObjectClass(activity);
+    if (!cls) return;
+    jmethodID method = env->GetMethodID(cls, "downloadCustomModel", "(Ljava/lang/String;III)V");
+    if (!method) {
+        env->ExceptionClear();
+        env->DeleteLocalRef(cls);
+        FLog("[CustomModels] Java download method is unavailable");
+        return;
+    }
+
+    jstring jurl = env->NewStringUTF(url ? url : "");
+    env->CallVoidMethod(activity, method, jurl, (jint)checksum, (jint)expectedSize, (jint)fileType);
+    if (env->ExceptionCheck()) {
+        env->ExceptionDescribe();
+        env->ExceptionClear();
+    }
+    env->DeleteLocalRef(jurl);
+    env->DeleteLocalRef(cls);
+}
