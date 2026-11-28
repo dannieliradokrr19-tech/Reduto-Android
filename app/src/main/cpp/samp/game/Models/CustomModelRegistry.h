@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <unordered_map>
 #include <mutex>
+#include <string>
 
 struct tCustomModelInfo
 {
@@ -34,7 +35,8 @@ public:
     static bool Store(const tCustomModelInfo& info);
     static const tCustomModelInfo* Find(int32_t modelId);
     static bool GetFileSizeForChecksum(uint32_t checksum, uint8_t fileType, uint32_t& size);
-    static bool MarkFileReady(uint32_t checksum, uint8_t fileType);
+    static bool MarkFileReady(uint32_t checksum, uint8_t fileType, const std::string& path);
+    static bool GetReadyFilePath(uint32_t checksum, uint8_t fileType, std::string& path);
     static bool TryMarkFinishSent();
     static void MarkDownloadCompleted();
     static bool IsDownloadCompleted();
@@ -44,6 +46,7 @@ public:
 private:
     static std::unordered_map<int32_t, tCustomModelInfo> ms_models;
     static std::unordered_map<uint64_t, bool> ms_readyFiles;
+    static std::unordered_map<uint64_t, std::string> ms_filePaths;
     static uint32_t ms_expectedModelCount;
     static bool ms_finishSent;
     static bool ms_downloadCompleted;
