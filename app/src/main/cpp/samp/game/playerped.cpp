@@ -509,7 +509,9 @@ void CPlayerPed::RestartIfWastedAt(CVector *vecRestart, float fRotation)
 
 bool IsPedModel(unsigned int iModelID)
 {
-    if(iModelID < 0 || iModelID > 20000) return false;
+    // ms_modelInfoPtrs contains exactly NUM_MODEL_INFOS entries (valid indexes: 0..19999).
+    // Keep custom 0.3.DL IDs out of this vanilla GTA model table until a runtime slot is allocated.
+    if (iModelID >= CModelInfo::NUM_MODEL_INFOS) return false;
     auto dwModelArray = CModelInfo::ms_modelInfoPtrs;
 
     uintptr_t ModelInfo = reinterpret_cast<uintptr_t>(dwModelArray[iModelID]);
