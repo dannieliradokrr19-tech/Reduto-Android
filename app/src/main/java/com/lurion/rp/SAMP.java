@@ -290,8 +290,6 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
     }
 
 
-    @Override
-
     /**
      * Downloads one open.mp 0.3.DL model file into app-private storage.
      * Metadata comes from the server's RPC 179.
