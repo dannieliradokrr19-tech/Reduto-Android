@@ -490,6 +490,21 @@ static void ScrCustomModelRequest(RPCParameters* rpcParams)
 
     FLog("[CustomModels] metadata received: id=%d base=%d dff=%u txd=%u",
          info.newId, info.baseId, info.dffSize, info.txdSize);
+
+    // Request the two files by CRC32. RPC 181/182 use a single uint32 checksum.
+    if (pNetGame && pNetGame->GetRakClient()) {
+        RakNet::BitStream requestDff;
+        requestDff.Write(info.dffChecksum);
+        pNetGame->GetRakClient()->RPC(&RPC_CustomModelRequestDFF, &requestDff,
+            HIGH_PRIORITY, RELIABLE_ORDERED, 0, false, UNASSIGNED_NETWORK_ID, nullptr);
+
+        RakNet::BitStream requestTxd;
+        requestTxd.Write(info.txdChecksum);
+        pNetGame->GetRakClient()->RPC(&RPC_CustomModelRequestTXD, &requestTxd,
+            HIGH_PRIORITY, RELIABLE_ORDERED, 0, false, UNASSIGNED_NETWORK_ID, nullptr);
+    } else {
+        FLog("[CustomModels] cannot request model files: RakClient unavailable");
+    }
 }
 
 
