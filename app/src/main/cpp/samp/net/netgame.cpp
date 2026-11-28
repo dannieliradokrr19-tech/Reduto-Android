@@ -615,7 +615,7 @@ void CNetGame::Packet_ConnectionSucceeded(Packet *pkt)
 	RakNet::BitStream bsSuccAuth(pkt->data, pkt->length, true);
 	PLAYERID MyPlayerID;
 	unsigned int uiChallenge;
-	int iVersion = 4057;
+	int iVersion = 4062;
 	uint8_t byteMod = 1;
 
 	bsSuccAuth.IgnoreBits(8);	// packetId
@@ -632,9 +632,8 @@ void CNetGame::Packet_ConnectionSucceeded(Packet *pkt)
 
 	uint8_t byteNameLen = strlen(GetPlayerPool()->GetLocalPlayerName());
 	uint8_t byteAuthBSLen = strlen(AUTH_BS);
-	uint8_t byteClientVerLen = strlen(SAMP_VERSION);
-    if(pSettings)
-        byteClientVerLen = strlen(pSettings->Get().szVersion);
+	const char* szClientVersion = "0.3.DL-R1";
+	uint8_t byteClientVerLen = static_cast<uint8_t>(strlen(szClientVersion));
 
 
 	RakNet::BitStream bsSend;
@@ -647,10 +646,7 @@ void CNetGame::Packet_ConnectionSucceeded(Packet *pkt)
 	bsSend.Write(AUTH_BS, byteAuthBSLen);
 	bsSend.Write(byteClientVerLen);
 	//bsSend.Write(SAMP_VERSION, byteClientVerLen);
-    if(pSettings)
-        bsSend.Write(pSettings->Get().szVersion, byteClientVerLen);
-    else
-        bsSend.Write(SAMP_VERSION, byteClientVerLen);
+    bsSend.Write(szClientVersion, byteClientVerLen);
 
 	Network::OnRaknetRpc(RPC_ClientJoin, bsSend);
 
