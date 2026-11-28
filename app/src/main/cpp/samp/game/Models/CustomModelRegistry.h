@@ -1,0 +1,40 @@
+#pragma once
+
+#include <cstdint>
+#include <cstddef>
+#include <unordered_map>
+
+struct tCustomModelInfo
+{
+    uint32_t poolId{};
+    uint32_t modelCount{};
+    uint8_t type{};
+    int32_t virtualWorld{};
+    int32_t baseId{};
+    int32_t newId{};
+    uint32_t dffChecksum{};
+    uint32_t txdChecksum{};
+    uint32_t dffSize{};
+    uint32_t txdSize{};
+    uint8_t timeOn{};
+    uint8_t timeOff{};
+};
+
+class CCustomModelRegistry
+{
+public:
+    static constexpr int32_t MIN_CUSTOM_SKIN_ID = 20001;
+    static constexpr int32_t MAX_CUSTOM_SKIN_ID = 30000;
+    static constexpr int32_t MIN_CUSTOM_OBJECT_ID = -30000;
+    static constexpr int32_t MAX_CUSTOM_OBJECT_ID = -1000;
+    static constexpr uint32_t MAX_MODEL_COUNT = 10000;
+    static constexpr uint32_t MAX_MODEL_FILE_SIZE = 512u * 1024u * 1024u;
+
+    static bool Store(const tCustomModelInfo& info);
+    static const tCustomModelInfo* Find(int32_t modelId);
+    static void Clear();
+    static size_t Count();
+
+private:
+    static std::unordered_map<int32_t, tCustomModelInfo> ms_models;
+};
