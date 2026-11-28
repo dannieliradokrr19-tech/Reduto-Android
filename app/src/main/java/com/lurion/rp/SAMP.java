@@ -24,6 +24,8 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
     private static final String TAG = "SAMP";
     private final java.util.concurrent.ExecutorService mModelDownloadExecutor =
             java.util.concurrent.Executors.newFixedThreadPool(2);
+    private final java.util.Set<String> mModelDownloadsInFlight =
+            java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static SAMP instance;
 
     private DialogManager mDialog;
@@ -302,6 +304,13 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
             return;
         }
 
+        final String downloadKey = fileType + ":" +
+                Integer.toUnsignedString(checksum);
+        if (!mModelDownloadsInFlight.add(downloadKey)) {
+            Log.i(TAG, "[CustomModels] Duplicate download request ignored: " + downloadKey);
+            return;
+        }
+
         mModelDownloadExecutor.execute(() -> {
             java.net.HttpURLConnection connection = null;
             java.io.File temporaryFile = null;
@@ -323,6 +332,25 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
                         checksum, extension);
                 java.io.File destination = new java.io.File(modelDirectory, fileName);
                 temporaryFile = new java.io.File(modelDirectory, fileName + ".part");
+
+                // Reuse an existing cache entry only after independently checking its size and CRC.
+                if (destination.isFile() && destination.length() == expectedSize) {
+                    java.util.zip.CRC32 cachedCrc = new java.util.zip.CRC32();
+                    byte[] bufferForCache = new byte[32768];
+                    try (java.io.InputStream cachedInput = new java.io.FileInputStream(destination)) {
+                        int cachedCount;
+                        while ((cachedCount = cachedInput.read(bufferForCache)) != -1) {
+                            cachedCrc.update(bufferForCache, 0, cachedCount);
+                        }
+                    }
+                    if (cachedCrc.getValue() == (checksum & 0xffffffffL)) {
+                        Log.i(TAG, "[CustomModels] Reusing verified cache entry " + fileName);
+                        nativeOnCustomModelDownloadResult(checksum, fileType, true);
+                        return;
+                    }
+                    //noinspection ResultOfMethodCallIgnored
+                    destination.delete();
+                }
 
                 connection = (java.net.HttpURLConnection) url.openConnection();
                 connection.setRequestMethod("GET");
@@ -377,6 +405,7 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
                 }
             } finally {
                 if (connection != null) connection.disconnect();
+                mModelDownloadsInFlight.remove(downloadKey);
             }
         });
     }
