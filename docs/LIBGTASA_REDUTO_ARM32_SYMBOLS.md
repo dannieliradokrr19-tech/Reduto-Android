@@ -58,3 +58,27 @@ It does **not** by itself prove:
 
 The next implementation stage must build a bounded loader around these verified symbols and a separate custom-ID-to-model mapping. It must never enlarge or write beyond the engine model table. Before wiring custom IDs into player rendering, inspect the exact model lookup/render path and verify ownership/lifetime of the RenderWare objects.
 
+## Player-skin path audit
+
+The current client source confirms why the custom ID is not yet visible in-game:
+
+- `ScrSetPlayerSkin` parses the DL custom skin ID but previously applied only the base skin through `CPlayerPed::SetModelIndex`.
+- `IsPedModel` explicitly returns false for IDs greater than or equal to `CModelInfo::NUM_MODEL_INFOS` (20,000).
+- `CPlayerPed::SetModelIndex` replaces an invalid model with model 0, then calls the normal `CStreaming::TryLoadModel` path.
+- `CEntityGTA::GetModelInfo()` directly indexes `CModelInfo::ms_modelInfoPtrs[m_nModelIndex]`. Passing 20001 into that accessor would read past the 20,000-entry table.
+- `CPedModelInfo` and `CClumpModelInfo` are engine model-info objects, and `CClumpModelInfo::SetClump` is an engine method. Simply assigning a custom ID or overwriting the shared base ped's model info would not provide safe per-player custom skins.
+
+A follow-up commit now makes `ScrSetPlayerSkin` check the custom ID range, match the registered metadata's base ped and model type, and confirm both files are registered as size/CRC-verified before logging that the assets are ready. Until the per-ped RenderWare attachment path is implemented, it deliberately keeps the vanilla base-skin fallback. This is diagnostic validation, **not** a claim that the custom skin renders.
+
+## RenderWare reader signatures
+
+Additional exported functions confirmed in the binary:
+
+- `RpClumpGtaStreamRead(RwStream*)` — ELF value `0x005D0569`
+- `RwTexDictionaryGtaStreamRead(RwStream*)` — ELF value `0x005D3515`
+- `RwTexDictionaryGtaStreamRead1(RwStream*)` — ELF value `0x005D358D`
+- `RwTexDictionaryGtaStreamRead2(RwStream*, RwTexDictionary*)` — ELF value `0x005D3645`
+
+The repository's RenderWare headers define filename streams as `rwSTREAMFILENAME = 2`, read access as `rwSTREAMREAD = 1`, and memory streams as `rwSTREAMMEMORY = 3`. The existing wrappers for `RwStreamOpen` and `RwStreamClose` resolve to this binary's ARM32 addresses.
+
+These signatures and enum values establish a possible route for a loader, but the remaining work is to prove TXD slot ownership/current-dictionary behavior and a per-ped clump replacement strategy. Do not call the readers from a worker thread or attach their return values to shared model-info slots without verifying those lifetimes.
