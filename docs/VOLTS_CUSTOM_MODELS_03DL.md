@@ -102,11 +102,12 @@ The existing TXD wrapper exposes store-slot creation/removal (CTxdStore::AddTxdS
 
 ### Optional RenderWare loader symbol probe
 
-`RenderWare.cpp` now performs a non-fatal `dlsym` diagnostic during RenderWare initialization for three candidate entry points:
+`RenderWare.cpp` now performs non-fatal `dlsym` diagnostics during RenderWare initialization for the candidate DFF readers, TXD readers, generic stream functions, TXD slot functions, and model-info clump attachment functions. The probe includes:
 
-- `RpClumpGtaStreamRead(RwStream*)` — candidate DFF clump reader.
-- `RwTexDictionaryGtaStreamRead(RwStream*)` — candidate GTA TXD dictionary reader.
-- `RwStreamFindChunk(RwStream*, type, length, version)` — chunk lookup needed before reading a TXD dictionary.
+- `RpClumpGtaStreamRead(RwStream*)`, its numbered variants, and `RpClumpStreamRead(RwStream*)`.
+- `RwTexDictionaryGtaStreamRead(RwStream*)` and `RwTexDictionaryStreamRead(RwStream*)`.
+- `RwStreamOpen`, `RwStreamRead`, `RwStreamClose`, and `RwStreamFindChunk`.
+- `CTxdStore::AddTxdSlot`, `CTxdStore::Create`, `CPedModelInfo::SetClump`, and `CClumpModelInfo::SetClump`.
 
 The probe logs `FOUND` or `NOT_FOUND` for the corresponding Itanium C++ symbol names. It deliberately uses `dlsym` directly rather than `CHook::getSym`, because the latter terminates the process when a symbol is missing. **No candidate function is called yet.** A symbol being present is not proof that its ABI, calling convention, stream expectations, or behavior match this client build; those must be verified before wiring a loader.
 
