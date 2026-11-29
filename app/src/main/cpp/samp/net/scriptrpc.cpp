@@ -599,6 +599,29 @@ void ScrSetPlayerSkin(RPCParameters* rpcParams)
 	FLog("[CustomModels] SetPlayerSkin player=%u base=%u custom=%u",
 		static_cast<unsigned int>(iPlayerID), iModel, customSkinId);
 
+	// Keep the vanilla ped path as a safe fallback, but verify that the
+	// custom ID belongs to this base ped and that both downloaded assets
+	// passed the Java-side size/CRC checks before considering it loadable.
+	if (customSkinId != 0) {
+		tCustomModelInfo customInfo{};
+		std::string customDffPath;
+		std::string customTxdPath;
+		if (customSkinId < static_cast<uint32_t>(CCustomModelRegistry::MIN_CUSTOM_SKIN_ID) ||
+			customSkinId > static_cast<uint32_t>(CCustomModelRegistry::MAX_CUSTOM_SKIN_ID)) {
+			FLog("[CustomModels] rejected skin ID outside custom range: %u", customSkinId);
+		} else if (!CCustomModelRegistry::GetReadyModelFiles(
+				static_cast<int32_t>(customSkinId), customInfo, customDffPath, customTxdPath)) {
+			FLog("[CustomModels] skin %u is not registered with both verified files yet; using base skin %u",
+				customSkinId, iModel);
+		} else if (customInfo.type != 1 || customInfo.baseId != static_cast<int32_t>(iModel)) {
+			FLog("[CustomModels] skin %u metadata mismatch (type=%u base=%d, packet base=%u); using base skin",
+				customSkinId, static_cast<unsigned int>(customInfo.type), customInfo.baseId, iModel);
+		} else {
+			FLog("[CustomModels] skin %u assets verified (DFF=%s TXD=%s); RenderWare attachment is pending",
+				customSkinId, customDffPath.c_str(), customTxdPath.c_str());
+		}
+	}
+
 	if (IsValidPedModel(iModel))
 	{
 		if (pPlayerPool->GetLocalPlayerID() == iPlayerID)
