@@ -374,6 +374,8 @@ void RequestClass(RPCParameters *rpcParams)
 	Log::addParameter("SpawnInfo.vecPos.z", SpawnInfo.vecPos.z);
 
 	if (byteRequestOutcome) {
+		if (pLocalPlayer->GetPlayerPed())
+			pLocalPlayer->GetPlayerPed()->SetCustomSkinId(customSkinId);
 		pLocalPlayer->SetSpawnInfo(&SpawnInfo);
 		pLocalPlayer->HandleClassSelectionOutcome(true);
 	}
