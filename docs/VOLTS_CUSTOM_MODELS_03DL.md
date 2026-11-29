@@ -116,6 +116,33 @@ The stock GTA TXD loading pattern found in GTA source uses a filename stream, fi
 Although the handshake and selected packet layouts now speak 0.3.DL-R1, do not treat the artwork feature as complete or test against a production server yet. GitHub Actions Release builds have been triggered for the latest player-ID state changes; their result must be checked before distributing an APK.
 
 
+### Exact Android binary disassembly — DFF/TXD reader and clump attachment
+
+The supplied `libGTASA.so` was inspected as ELF32 little-endian ARM (EABI5). The following exported symbols were confirmed in its dynamic symbol table and disassembled in Thumb mode; the addresses below are the symbol entry addresses with the Thumb bit cleared:
+
+| Function | Address | Size | Verified signature |
+|---|---:|---:|---|
+| `RpClumpGtaStreamRead` | `0x005D0568` | 484 bytes | `RpClump*(RwStream*)` candidate |
+| `RpClumpGtaStreamRead1` | `0x005D07EC` | 352 bytes | `RpClump*(RwStream*)` candidate |
+| `RpClumpGtaStreamRead2` | `0x005D094C` | 604 bytes | `RpClump*(RwStream*)` candidate |
+| `RpClumpStreamRead` | `0x00215108` | 1,168 bytes | `RpClump*(RwStream*)` candidate |
+| `RwTexDictionaryGtaStreamRead` | `0x005D3514` | 120 bytes | `RwTexDictionary*(RwStream*)` candidate |
+| `RwTexDictionaryStreamRead` | `0x001D5730` | 384 bytes | `RwTexDictionary*(RwStream*)` candidate |
+| `RwStreamOpen` | `0x001E59F0` | 108 bytes | `RwStream*(RwStreamType, RwStreamAccessType, const void*)` |
+| `RwStreamRead` | `0x001E56D4` | 224 bytes | `RwUInt32(RwStream*, void*, RwUInt32)` |
+| `RwStreamClose` | `0x001E5958` | 152 bytes | `RwBool(RwStream*, void*)` |
+| `RwStreamFindChunk` | `0x001E1FBA` | 208 bytes | `RwBool(RwStream*, RwUInt32, RwUInt32*, RwUInt32*)` |
+| `CTxdStore::AddTxdSlot` | `0x005D3B84` | 176 bytes | `int(const char*, const char*, bool)` |
+| `CTxdStore::Create` | `0x005D406C` | 48 bytes | `bool(int)` candidate |
+| `CPedModelInfo::SetClump` | `0x003866C4` | 76 bytes | `void(CPedModelInfo*, RpClump*)` |
+| `CClumpModelInfo::SetClump` | `0x00385294` | 396 bytes | `void(CClumpModelInfo*, RpClump*)` |
+
+The DFF reader disassembly shows that the GTA-specific reader parses the stream's chunk structure, allocates clump/atomic data, and cleans up partially allocated resources on failure. The TXD GTA reader first finds and reads the outer dictionary chunk, creates a dictionary, then iterates texture entries. This confirms that the functions are real code paths in this exact binary, but the candidate signatures and expected stream position still require a controlled runtime test before any call is enabled.
+
+The most important safety finding is the disassembly of `CClumpModelInfo::SetClump`: it does more than assign the clump pointer. It adjusts the model info's TXD reference accounting, stores the clump at offset `0x34`, calls model-info virtual methods, attaches RenderWare callbacks/plugins, and performs additional clump/hierarchy setup. It is therefore not safe to replace a live ped's clump pointer directly or to call this method on an arbitrary temporary object. Its `this` pointer must be a correctly constructed engine-owned model-info instance with a valid lifetime and TXD slot.
+
+No runtime loader was added from this disassembly alone. In particular, the code does not yet know a safe, independently owned `CPedModelInfo` instance per player, nor how the game's ped render/animation path can consume one without changing shared model data. The next implementation must resolve that ownership and the TXD slot lifecycle before invoking these functions. The earlier non-fatal symbol probe remains diagnostic only.
+
 ### Next safe step — inspect the exact Android game binary
 
 Before implementing the DFF/TXD reader, inspect the `libGTASA.so` shipped with the target Android client. The source tree alone does not prove that candidate GTA RenderWare functions are exported with the expected ABI, nor does it identify a safe runtime model-info slot.
