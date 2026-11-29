@@ -632,7 +632,6 @@ void ScrSetPlayerSkin(RPCParameters* rpcParams)
 			CPlayerPed* pPlayerPed = pPlayerPool->GetLocalPlayer()->GetPlayerPed();
 			if (pPlayerPed) {
 				pPlayerPed->SetCustomSkinId(customSkinId);
-				pPlayerPed->SetCustomSkinId(customSkinId);
 				pPlayerPed->SetModelIndex(iModel);
 			}
 		}
@@ -644,6 +643,7 @@ void ScrSetPlayerSkin(RPCParameters* rpcParams)
 				if (!pPlayer || pPlayer->GetState() == PLAYER_STATE_NONE) return;
 				CPlayerPed* pPlayerPed = pPlayer->GetPlayerPed();
 				if (!pPlayerPed) return;
+				pPlayerPed->SetCustomSkinId(customSkinId);
 				pPlayerPed->SetModelIndex(iModel);
 			}
 		}
