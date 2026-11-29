@@ -2,6 +2,7 @@
 #include "../game/game.h"
 #include "netgame.h"
 #include "../game/Models/CustomModelRegistry.h"
+#include "../game/Models/ModelInfo.h"
 #include "../java/jniutil.h"
 #include "../audiostream.h"
 
@@ -622,6 +623,13 @@ void ScrSetPlayerSkin(RPCParameters* rpcParams)
 		} else {
 			FLog("[CustomModels] skin %u assets verified (DFF=%s TXD=%s); RenderWare attachment is pending",
 				customSkinId, customDffPath.c_str(), customTxdPath.c_str());
+			// Read-only capacity probe: AddPedModel() increments this store without
+			// checking its 315-entry bound, so never allocate until this is measured.
+			FLog("[VoltsModels] ped model-info store usage: %u/%u (free=%u)",
+				static_cast<unsigned int>(CModelInfo::ms_pedModelInfoStore.m_nCount),
+				static_cast<unsigned int>(CModelInfo::NUM_PED_MODEL_INFOS),
+				static_cast<unsigned int>(CModelInfo::NUM_PED_MODEL_INFOS -
+					CModelInfo::ms_pedModelInfoStore.m_nCount));
 		}
 	}
 
