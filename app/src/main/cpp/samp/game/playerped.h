@@ -240,6 +240,7 @@ public:
     int iSpecialAction;
 private:
 
+	uint32_t m_dwCustomSkinId = 0;
 	bool m_bHaveBulletData;
 	BULLET_DATA m_bulletData;
 
