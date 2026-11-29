@@ -68,7 +68,7 @@ The Android branch now declares and registers the open.mp 0.3.DL RPCs used by th
 - Android bridge: downloads the requested file on a two-thread executor into the app-private `SAMP/models` directory. It uses the `SAMP/0.3` User-Agent required by the open.mp built-in artwork web server, enforces the declared size limit, and verifies both exact byte count and CRC-32 before moving the temporary file into the cache.
 - Download completion: Java reports verified files to the native registry; once all DFF/TXD files for the declared model count are ready, the game thread sends RPC 184. The client also registers RPC 185 and records the server's completion reply.
 
-The connection handshake now advertises `0.3.DL-R1` (version `4062`) and computes the challenge token using the same version value. DL packet compatibility was added for the extra custom-model field in SetPlayerSkin, PlayerStreamIn, SetSpawnInfo, RequestClass response, ShowActor, and CreateObject. For now, these handlers consume and log the custom ID while continuing to use the base GTA model as a fallback.
+The connection handshake now advertises `0.3.DL-R1` (version `4062`) and computes the challenge token using the same version value. DL packet compatibility was added for the extra custom-model field in SetPlayerSkin, PlayerStreamIn, SetSpawnInfo, RequestClass response, ShowActor, and CreateObject. The player handlers now retain the custom ID on the corresponding `CPlayerPed`: SetSpawnInfo and RequestClass preserve it for the local player, while SetPlayerSkin stores it for local and remote peds. The base GTA model is still applied as the safe fallback; retaining the ID is routing/state groundwork, not model rendering.
 
 Files added/changed for this stage:
 - `app/src/main/cpp/samp/game/Models/CustomModelRegistry.h`
@@ -77,13 +77,15 @@ Files added/changed for this stage:
 - `app/src/main/cpp/samp/vendor/raknet/SAMP/SAMPRPC.cpp`
 - `app/src/main/cpp/samp/net/scriptrpc.cpp`
 - `app/src/main/cpp/samp/net/netrpc.cpp`
+- `app/src/main/cpp/samp/game/playerped.h`
+- `app/src/main/cpp/samp/game/playerped.cpp`
 - `app/src/main/cpp/samp/main.cpp`
 - `app/src/main/cpp/samp/java/jniutil.h`
 - `app/src/main/cpp/samp/java/jniutil.cpp`
 - `app/src/main/java/com/lurion/rp/SAMP.java`
 - `app/src/main/cpp/samp/net/netgame.cpp`
 
-**Still incomplete:** custom skins still do not render. The branch sends the 0.3.DL-R1 handshake (`4062`) and consumes the extra DL custom-model fields in the listed player, spawn, actor, and object RPCs. The downloader stores verified files, notifies native code after each download, waits for the metadata-declared files, sends RPC 184, and records RPC 185. Cache entries are reused only after size and CRC-32 checks; concurrent requests for the same file are deduplicated. The Java callback now also passes the verified absolute cache path into the native registry, which exposes a thread-safe checksum/type-to-path lookup for the forthcoming loader. The registry now also exposes `GetReadyModelFiles(modelId, info, dffPath, txdPath)`, which returns one atomic snapshot only when both files for that custom model are registered as ready; this avoids returning a pointer into a mutex-protected map after its lock has been released. The files are **not** loaded into RenderWare yet, and custom IDs are not applied to local/remote players or actors.
+**Still incomplete:** custom skins still do not render. The branch sends the 0.3.DL-R1 handshake (`4062`) and consumes the extra DL custom-model fields in the listed player, spawn, actor, and object RPCs. The downloader stores verified files, notifies native code after each download, waits for the metadata-declared files, sends RPC 184, and records RPC 185. Cache entries are reused only after size and CRC-32 checks; concurrent requests for the same file are deduplicated. The Java callback now also passes the verified absolute cache path into the native registry, which exposes a thread-safe checksum/type-to-path lookup for the forthcoming loader. The registry now also exposes `GetReadyModelFiles(modelId, info, dffPath, txdPath)`, which returns one atomic snapshot only when both files for that custom model are registered as ready; this avoids returning a pointer into a mutex-protected map after its lock has been released. The files are **not** loaded into RenderWare yet, and custom IDs are not yet rendered. The current player path stores the custom ID on each local/remote `CPlayerPed`, but continues to display the base ped until a safe per-player RenderWare clump attachment is implemented. Actor custom-model rendering is also incomplete.
 
 ### Engine model-table constraint discovered during implementation
 
@@ -110,7 +112,7 @@ The probe logs `FOUND` or `NOT_FOUND` for the corresponding Itanium C++ symbol n
 
 The stock GTA TXD loading pattern found in GTA source uses a filename stream, finds the `rwID_TEXDICTIONARY` chunk, calls `RwTexDictionaryGtaStreamRead`, and closes the stream. This is useful as a reference for the missing Android wrapper, not proof that the Android binary exports the same entry points. The DFF reader and the safe runtime model-slot lifecycle remain unresolved.
 
-Although the handshake and selected packet layouts now speak 0.3.DL-R1, do not treat the artwork feature as complete or test against a production server yet. No Android build has been run for this branch.
+Although the handshake and selected packet layouts now speak 0.3.DL-R1, do not treat the artwork feature as complete or test against a production server yet. GitHub Actions Release builds have been triggered for the latest player-ID state changes; their result must be checked before distributing an APK.
 
 
 ### Next safe step — inspect the exact Android game binary
