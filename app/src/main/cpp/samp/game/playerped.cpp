@@ -51,6 +51,7 @@ CPlayerPed::CPlayerPed(int iNum, int iSkin, float fX, float fY, float fZ, float 
     iPlayerNum = iNum;
 
     m_pPed = nullptr;
+    m_dwCustomSkinId = 0;
     m_dwGTAId = 0;
     m_dwArrow = 0;
     m_bHaveBulletData = false;
