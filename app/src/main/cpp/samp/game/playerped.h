@@ -84,6 +84,8 @@ public:
 	uint8_t GetCurrentWeapon();
 	void SetInitialState();
 	void SetModelIndex(uint uiModel);
+	void SetCustomSkinId(uint32_t id) { m_dwCustomSkinId = id; }
+	uint32_t GetCustomSkinId() const { return m_dwCustomSkinId; }
 	void ClearWeapons();
 	void ResetDamageEntity();
 	void GiveWeapon(int iWeaponId, int iAmmo);
