@@ -16,6 +16,7 @@ bool bIgnoreNextEntry = false;
 
 CPlayerPed::CPlayerPed()
 {
+	m_dwCustomSkinId = 0;
 	m_dwGTAId = 1;
 	m_pPed = GamePool_FindPlayerPed();
 	m_bytePlayerNumber = 0;
