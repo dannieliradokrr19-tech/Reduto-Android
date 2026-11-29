@@ -129,9 +129,24 @@ void InitRenderWareFunctions()
 	// These are diagnostics only; no function pointer is called until its ABI and
 	// behavior are verified against the exact libGTASA build.
 	const char* optionalModelSymbols[] = {
+		// DFF clump readers
 		"_Z20RpClumpGtaStreamReadP8RwStream",
+		"_Z21RpClumpGtaStreamRead1P8RwStream",
+		"_Z21RpClumpGtaStreamRead2P8RwStream",
+		"_Z17RpClumpStreamReadP8RwStream",
+		// TXD dictionary readers
 		"_Z28RwTexDictionaryGtaStreamReadP8RwStream",
-		"_Z17RwStreamFindChunkP8RwStreamjPjS1_"
+		"_Z25RwTexDictionaryStreamReadP8RwStream",
+		// RenderWare stream functions
+		"_Z12RwStreamOpen12RwStreamType18RwStreamAccessTypePKv",
+		"_Z12RwStreamReadP8RwStreamPvj",
+		"_Z13RwStreamCloseP8RwStreamPv",
+		"_Z17RwStreamFindChunkP8RwStreamjPjS1_",
+		// GTA TXD/model-info management
+		"_ZN9CTxdStore10AddTxdSlotEPKcS1_b",
+		"_ZN9CTxdStore6CreateEi",
+		"_ZN13CPedModelInfo8SetClumpEP7RpClump",
+		"_ZN15CClumpModelInfo8SetClumpEP7RpClump"
 	};
 	for (const char* symbol : optionalModelSymbols) {
 		void* address = CHook::lib ? dlsym(CHook::lib, symbol) : nullptr;
