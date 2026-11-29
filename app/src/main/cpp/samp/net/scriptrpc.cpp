@@ -138,7 +138,10 @@ void ScrSetSpawnInfo(RPCParameters *rpcParams)
 		!bsData.Read(spawnInfo.iSpawnWeaponsAmmo[2])) return;
 
 	FLog("[CustomModels] SetSpawnInfo base=%d custom=%u", spawnInfo.iSkin, customSkinId);
-	pNetGame->GetPlayerPool()->GetLocalPlayer()->SetSpawnInfo(&spawnInfo);
+	CLocalPlayer* pLocalPlayer = pNetGame->GetPlayerPool()->GetLocalPlayer();
+	if (pLocalPlayer && pLocalPlayer->GetPlayerPed())
+		pLocalPlayer->GetPlayerPed()->SetCustomSkinId(customSkinId);
+	pLocalPlayer->SetSpawnInfo(&spawnInfo);
 
 	return;
 }
@@ -626,7 +629,12 @@ void ScrSetPlayerSkin(RPCParameters* rpcParams)
 	{
 		if (pPlayerPool->GetLocalPlayerID() == iPlayerID)
 		{
-			pPlayerPool->GetLocalPlayer()->GetPlayerPed()->SetModelIndex(iModel);
+			CPlayerPed* pPlayerPed = pPlayerPool->GetLocalPlayer()->GetPlayerPed();
+			if (pPlayerPed) {
+				pPlayerPed->SetCustomSkinId(customSkinId);
+				pPlayerPed->SetCustomSkinId(customSkinId);
+				pPlayerPed->SetModelIndex(iModel);
+			}
 		}
 		else
 		{
