@@ -82,3 +82,18 @@ Additional exported functions confirmed in the binary:
 The repository's RenderWare headers define filename streams as `rwSTREAMFILENAME = 2`, read access as `rwSTREAMREAD = 1`, and memory streams as `rwSTREAMMEMORY = 3`. The existing wrappers for `RwStreamOpen` and `RwStreamClose` resolve to this binary's ARM32 addresses.
 
 These signatures and enum values establish a possible route for a loader, but the remaining work is to prove TXD slot ownership/current-dictionary behavior and a per-ped clump replacement strategy. Do not call the readers from a worker thread or attach their return values to shared model-info slots without verifying those lifetimes.
+
+
+## Source audit: TXD ownership and player instance
+
+The Reduto source audit adds these constraints for the next loader step:
+
+- `CTxdStore` exposes `AddTxdSlot(name, dbName, keepCPU)`, `RemoveTxdSlot(index)`, `RemoveTxd(index)`, `PushCurrentTxd()`, `SetCurrentTxd(index)`, and `PopCurrentTxd()`. `TxdDef` stores the RenderWare dictionary pointer, reference count, parent index, hash, names, and `keepCPU` flag. A loader must pair its TXD slot lifetime with the clump/model lifetime and must not remove a slot while any model or clump still references it.
+- The repository's `RwStream.h` confirms `rwSTREAMFILENAME = 2`, `rwSTREAMREAD = 1`, and `rwSTREAMMEMORY = 3`. This confirms enum values only; it does not establish that the GTA-specific readers accept arbitrary downloaded file paths or that their returned objects can be retained after closing a stream.
+- `CModelInfo::AddPedModel(index)` calls `ms_pedModelInfoStore.AddItem()` and then writes the pointer into the global model-info table. The store capacity is 315, and `CStore::AddItem()` increments `m_nCount` without checking capacity. Do not allocate another ped info until runtime free capacity is proven; otherwise the store write can overflow.
+- `CPlayerPed::SetModelIndex()` validates against the vanilla model table, falls back to model 0 for an invalid ID, loads through normal streaming, then sets the entity's model index. The `CPlayerPed` wrapper has a concrete per-player ped pointer, but the underlying GTA entity's model-info lookup remains keyed by the vanilla model index.
+- The current ped's `m_pRwClump` is also used by animation, bone lookup, attached objects, and head-matrix code. A per-player clump replacement must therefore preserve the expected skin/animation hierarchy and restore/release the previous clump correctly; replacing only a draw pointer is insufficient.
+
+### Implementation decision
+
+Do not use an unverified spare `CPedModelInfo` slot or map custom ID 20001 into `ms_modelInfoPtrs`. The safer candidate is a per-player runtime attachment that retains the vanilla base model index for engine lookups while supplying a custom RenderWare clump to that specific ped. Before implementing it, the code must establish (1) how the base ped's clump is created/destroyed, (2) whether the GTA DFF/TXD readers return owned objects after stream close, (3) how to bind the custom TXD during DFF load, and (4) how to restore the original clump on skin change/disconnect. Until those four points are verified, keep the existing verified-assets/base-skin fallback.
