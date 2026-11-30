@@ -26,13 +26,17 @@ public:
     static constexpr int32 NUM_VEHICLE_MODEL_INFOS = 270;
     static inline CStore<CVehicleModelInfo, NUM_VEHICLE_MODEL_INFOS> ms_vehicleModelInfoStore;
 
+    // Returns nullptr instead of corrupting the fixed ped-model store or model table.
     static CPedModelInfo *AddPedModel(int index);
+    static bool CanAddPedModel(int index);
 
     static CAtomicModelInfo *AddAtomicModel(int index);
     static CDamageAtomicModelInfo* AddDamageAtomicModel(int32 index);
     static CVehicleModelInfo *AddVehicleModel(int index);
 
-    static CBaseModelInfo* GetModelInfo(int index) { return ms_modelInfoPtrs[index]; }
+    static CBaseModelInfo* GetModelInfo(int index) {
+        return (index >= 0 && index < NUM_MODEL_INFOS) ? ms_modelInfoPtrs[index] : nullptr;
+    }
     static auto GetPedModelInfo(int32_t index) { return GetModelInfo(index)->AsPedModelInfoPtr(); }
     static auto GetVehicleModelInfo(int32_t index) { return GetModelInfo(index)->AsVehicleModelInfoPtr(); }
     static void SetModelInfo(int index, CBaseModelInfo* pInfo) { ms_modelInfoPtrs[index] = pInfo; }
