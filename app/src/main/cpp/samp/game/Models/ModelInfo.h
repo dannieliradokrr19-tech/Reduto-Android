@@ -37,9 +37,18 @@ public:
     static CBaseModelInfo* GetModelInfo(int index) {
         return (index >= 0 && index < NUM_MODEL_INFOS) ? ms_modelInfoPtrs[index] : nullptr;
     }
-    static auto GetPedModelInfo(int32_t index) { return GetModelInfo(index)->AsPedModelInfoPtr(); }
-    static auto GetVehicleModelInfo(int32_t index) { return GetModelInfo(index)->AsVehicleModelInfoPtr(); }
-    static void SetModelInfo(int index, CBaseModelInfo* pInfo) { ms_modelInfoPtrs[index] = pInfo; }
+    static auto GetPedModelInfo(int32_t index) {
+        auto* info = GetModelInfo(index);
+        return info ? info->AsPedModelInfoPtr() : nullptr;
+    }
+    static auto GetVehicleModelInfo(int32_t index) {
+        auto* info = GetModelInfo(index);
+        return info ? info->AsVehicleModelInfoPtr() : nullptr;
+    }
+    static void SetModelInfo(int index, CBaseModelInfo* pInfo) {
+        if (index >= 0 && index < NUM_MODEL_INFOS)
+            ms_modelInfoPtrs[index] = pInfo;
+    }
 
     static void Initialise();
 };
