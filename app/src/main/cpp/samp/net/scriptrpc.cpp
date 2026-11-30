@@ -603,6 +603,27 @@ void ScrSetPlayerSkin(RPCParameters* rpcParams)
 	FLog("[CustomModels] SetPlayerSkin player=%u base=%u custom=%u",
 		static_cast<unsigned int>(iPlayerID), iModel, customSkinId);
 
+	// Volts compatibility: the gamemode currently sends the custom ID in the
+	// model field (e.g. 20001), while the DL-style packet customSkinId is zero.
+	// Resolve that ID through the metadata and use its valid vanilla base ped
+	// for the normal player-ped path. Keep the custom ID separately on the ped.
+	if (customSkinId == 0 &&
+		iModel >= static_cast<uint32_t>(CCustomModelRegistry::MIN_CUSTOM_SKIN_ID) &&
+		iModel <= static_cast<uint32_t>(CCustomModelRegistry::MAX_CUSTOM_SKIN_ID)) {
+		const tCustomModelInfo* mappedModel =
+			CCustomModelRegistry::Find(static_cast<int32_t>(iModel));
+		if (mappedModel && mappedModel->type == 1 &&
+			mappedModel->baseId >= 0 && IsValidPedModel(mappedModel->baseId)) {
+			customSkinId = iModel;
+			iModel = static_cast<uint32_t>(mappedModel->baseId);
+			FLog("[CustomModels] resolved Volts skin ID=%u to base=%u",
+				customSkinId, iModel);
+		} else {
+			FLog("[CustomModels] custom skin ID=%u has no valid registered ped metadata",
+				iModel);
+		}
+	}
+
 	// Keep the vanilla ped path as a safe fallback, but verify that the
 	// custom ID belongs to this base ped and that both downloaded assets
 	// passed the Java-side size/CRC checks before considering it loadable.
