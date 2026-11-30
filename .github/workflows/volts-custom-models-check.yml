@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -97,9 +97,13 @@ jobs:
           ACTUAL_SHA256="$(sed -n 's/.*certificate SHA-256 digest: //p' "$RUNNER_TEMP/volts-cert.txt" | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           test "$ACTUAL_SHA256" = "93536eb6b4937e22c3bbd3040ba4d82ba16d034a581e08958a7de827c6bf9f45"
 
-      - name: Salvar APK
-        uses: actions/upload-artifact@v4
+      # Releases não consomem a cota de armazenamento dos Actions artifacts.
+      - name: Publicar APK do Volts RP
+        uses: softprops/action-gh-release@v2
         with:
-          name: Volts RP Release
-          path: app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: error
+          tag_name: volts-build-${{ github.run_number }}
+          name: Volts RP - Build ${{ github.run_number }}
+          files: app/build/outputs/apk/release/app-release.apk
+          draft: false
+          prerelease: true
+          make_latest: false
