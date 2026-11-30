@@ -20,8 +20,25 @@ CVehicleModelInfo* CModelInfo::AddVehicleModel(int index)
     return &pInfo;
 }
 
+bool CModelInfo::CanAddPedModel(int index)
+{
+    if (index < 0 || index >= NUM_MODEL_INFOS)
+        return false;
+    if (ms_modelInfoPtrs[index] != nullptr)
+        return false;
+    return ms_pedModelInfoStore.m_nCount < NUM_PED_MODEL_INFOS;
+}
+
 CPedModelInfo* CModelInfo::AddPedModel(int index)
 {
+
+    // CStore::AddItem has no capacity check. Prevent writes past the fixed
+    // 315-entry ped-model store and reject occupied/out-of-range model slots.
+    if (!CanAddPedModel(index)) {
+        FLog("[VoltsModels] AddPedModel rejected: index=%d store=%zu/%d",
+             index, ms_pedModelInfoStore.m_nCount, NUM_PED_MODEL_INFOS);
+        return nullptr;
+    }
 
     auto& pInfo = CModelInfo::ms_pedModelInfoStore.AddItem();
 
