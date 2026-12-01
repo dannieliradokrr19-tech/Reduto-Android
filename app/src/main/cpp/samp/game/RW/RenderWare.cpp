@@ -63,14 +63,14 @@ EmuGlReadPixelsFunction emu_glReadPixels = nullptr;
 tCustomModelRwApi g_customModelRwApi{};
 bool IsCustomModelRwApiReady()
 {
+    // Require only the entry points actually called by CustomModelLoader.
+    // streamRead/createTxd/addTxdSlot/setPedClump are resolved for diagnostics
+    // or handled by existing CTxdStore/CClumpModelInfo wrappers; making them
+    // mandatory can disable the loader even when both asset readers are ready.
     return g_customModelRwApi.streamOpen &&
-           g_customModelRwApi.streamRead &&
            g_customModelRwApi.streamClose &&
            g_customModelRwApi.clumpGtaStreamRead &&
-           g_customModelRwApi.txdGtaStreamRead &&
-           g_customModelRwApi.addTxdSlot &&
-           g_customModelRwApi.createTxd &&
-           g_customModelRwApi.setPedClump;
+           g_customModelRwApi.txdGtaStreamRead;
 }
 void WriteMemory(uintptr_t dest, uintptr_t src, size_t size);
 void InitRenderWareFunctions()
