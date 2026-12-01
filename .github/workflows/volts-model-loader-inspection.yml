@@ -1,0 +1,69 @@
+name: Volts - inspect ARM64 and ARM32 model loaders
+
+on:
+  push:
+    branches:
+      - feature/volts-custom-models
+    paths:
+      - "app/src/main/jniLibs/**/libGTASA.so"
+      - ".github/workflows/volts-model-loader-inspection.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Android NDK tools
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;26.2.11394342"
+
+      - name: Inspect both GTA libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          NDK="$ANDROID_HOME/ndk/26.2.11394342/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          READELF="$NDK/llvm-readelf"
+          NM="$NDK/llvm-nm"
+          OBJDUMP="$NDK/llvm-objdump"
+          mkdir -p model-loader-report
+
+          for ABI in arm64-v8a armeabi-v7a; do
+            LIB="app/src/main/jniLibs/$ABI/libGTASA.so"
+            OUT="model-loader-report/$ABI.txt"
+            test -s "$LIB"
+            {
+              echo "===== $ABI ====="
+              "$READELF" -h "$LIB"
+              echo
+              echo "===== BUILD ID ====="
+              "$READELF" -n "$LIB"
+              echo
+              echo "===== MODEL / RENDERWARE SYMBOLS ====="
+              "$NM" -D --defined-only "$LIB" | grep -E 'RpClump(Gta)?StreamRead|RwTexDictionary(Gta)?StreamRead|RwStream(Open|Read|Close|FindChunk)|CTxdStore.*(AddTxdSlot|Create)|C(Ped|Clump)ModelInfo.*SetClump' || true
+              echo
+              echo "===== CANDIDATE FUNCTION DISASSEMBLY ====="
+              while read -r SYMBOL; do
+                [ -n "$SYMBOL" ] || continue
+                echo "--- $SYMBOL ---"
+                "$OBJDUMP" -d --demangle --disassemble-symbols="$SYMBOL" "$LIB"
+              done < <("$NM" -D --defined-only "$LIB" | awk '/RpClump(Gta)?StreamRead|RwTexDictionary(Gta)?StreamRead|RwStream(Open|Read|Close|FindChunk)|CTxdStore.*(AddTxdSlot|Create)|C(Ped|Clump)ModelInfo.*SetClump/ {print $NF}')
+            } > "$OUT"
+          done
+
+          echo "Inspection reports:"
+          ls -lh model-loader-report/
+
+      - name: Upload disassembly reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: volts-model-loader-arm32-arm64-report
+          path: model-loader-report/
+          if-no-files-found: error
+          retention-days: 14
