@@ -299,7 +299,10 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
         if (downloadUrl == null || expectedSize <= 0 ||
                 expectedSize > 512 * 1024 * 1024 ||
                 (fileType != 1 && fileType != 2)) {
-            Log.e(TAG, "[CustomModels] Rejected invalid download metadata");
+            String reason = "Invalid metadata: url=" + (downloadUrl == null ? "null" : "present") +
+                    " size=" + expectedSize + " type=" + fileType;
+            Log.e(TAG, "[CustomModels] " + reason);
+            nativeOnCustomModelDownloadResult(checksum, fileType, false, null, reason);
             return;
         }
 
@@ -310,6 +313,9 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
             return;
         }
 
+        Log.i(TAG, "[CustomModels] Starting download: type=" + fileType +
+                " crc=" + String.format(java.util.Locale.US, "%08X", checksum) +
+                " expectedBytes=" + expectedSize);
         mModelDownloadExecutor.execute(() -> {
             java.net.HttpURLConnection connection = null;
             java.io.File temporaryFile = null;
@@ -344,7 +350,7 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
                     }
                     if (cachedCrc.getValue() == (checksum & 0xffffffffL)) {
                         Log.i(TAG, "[CustomModels] Reusing verified cache entry " + fileName);
-                        nativeOnCustomModelDownloadResult(checksum, fileType, true, destination.getAbsolutePath());
+                        nativeOnCustomModelDownloadResult(checksum, fileType, true, destination.getAbsolutePath(), null);
                         return;
                     }
                     //noinspection ResultOfMethodCallIgnored
@@ -359,6 +365,9 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
                 connection.setRequestProperty("User-Agent", "SAMP/0.3");
 
                 int responseCode = connection.getResponseCode();
+                long contentLength = connection.getContentLengthLong();
+                Log.i(TAG, "[CustomModels] HTTP response: code=" + responseCode +
+                        " contentLength=" + contentLength + " expectedBytes=" + expectedSize);
                 if (responseCode < 200 || responseCode >= 300) {
                     throw new java.io.IOException("Model server returned HTTP " + responseCode);
                 }
@@ -382,7 +391,10 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
 
                 long expectedCrc = checksum & 0xffffffffL;
                 if (totalBytes != expectedSize || crc.getValue() != expectedCrc) {
-                    throw new java.io.IOException("Model size/CRC32 verification failed");
+                    throw new java.io.IOException("Verification mismatch: receivedBytes=" +
+                            totalBytes + " expectedBytes=" + expectedSize +
+                            " receivedCRC=" + String.format(java.util.Locale.US, "%08X", crc.getValue()) +
+                            " expectedCRC=" + String.format(java.util.Locale.US, "%08X", expectedCrc));
                 }
 
                 if (destination.exists() && !destination.delete()) {
@@ -394,10 +406,14 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
 
                 Log.i(TAG, "[CustomModels] Verified and cached " + fileName +
                         " (" + totalBytes + " bytes)");
-                nativeOnCustomModelDownloadResult(checksum, fileType, true, destination.getAbsolutePath());
+                nativeOnCustomModelDownloadResult(checksum, fileType, true, destination.getAbsolutePath(), null);
             } catch (Exception error) {
-                Log.e(TAG, "[CustomModels] Model download failed: " + error.getMessage(), error);
-                nativeOnCustomModelDownloadResult(checksum, fileType, false, null);
+                String reason = error.getClass().getSimpleName() + ": " +
+                        (error.getMessage() == null ? "no detail" : error.getMessage());
+                Log.e(TAG, "[CustomModels] Model download failed: crc=" +
+                        String.format(java.util.Locale.US, "%08X", checksum) +
+                        " type=" + fileType + " reason=" + reason, error);
+                nativeOnCustomModelDownloadResult(checksum, fileType, false, null, reason);
                 if (temporaryFile != null && temporaryFile.exists()) {
                     //noinspection ResultOfMethodCallIgnored
                     temporaryFile.delete();
@@ -455,7 +471,7 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
 
     }
 
-    private native void nativeOnCustomModelDownloadResult(int checksum, int fileType, boolean success, String filePath);
+    private native void nativeOnCustomModelDownloadResult(int checksum, int fileType, boolean success, String filePath, String error);
     private native void initializeSAMP();
     private native void nativeInitializeCef();
 
