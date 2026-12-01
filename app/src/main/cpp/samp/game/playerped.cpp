@@ -8,6 +8,8 @@
 #include "Streaming.h"
 #include "World.h"
 #include "game/Models/ModelInfo.h"
+#include "game/Models/CustomModelLoader.h"
+#include "game/Models/CustomModelRegistry.h"
 
 extern CGame* pGame;
 extern CNetGame* pNetGame;
@@ -526,22 +528,31 @@ bool IsPedModel(unsigned int iModelID)
 void CPlayerPed::SetModelIndex(uint uiModel)
 {
     if(!GamePool_Ped_GetAt(m_dwGTAId)) return;
-    if(!IsPedModel(uiModel))
+
+    int32_t internalCustomModelId = -1;
+    const bool useCustomModel =
+        m_dwCustomSkinId >= CCustomModelRegistry::MIN_CUSTOM_SKIN_ID &&
+        m_dwCustomSkinId <= CCustomModelRegistry::MAX_CUSTOM_SKIN_ID &&
+        CCustomModelLoader::GetInternalModelId(
+            static_cast<int32_t>(m_dwCustomSkinId), internalCustomModelId);
+
+    if (useCustomModel)
+        uiModel = static_cast<uint32_t>(internalCustomModelId);
+    else if(!IsPedModel(uiModel))
         uiModel = 0;
 
     if(m_pPed)
     {
         auto oldModelId = m_pPed->m_nModelIndex;
 
-        if (!CStreaming::TryLoadModel(uiModel))
+        if (!useCustomModel && !CStreaming::TryLoadModel(uiModel))
             return;
 
-        // CEntity::DeleteRwObject();
         m_pPed->m_nModelIndex = uiModel;
-
         m_pPed->SetModelIndex(uiModel);
 
-        CStreaming::RemoveModelIfNoRefs(oldModelId);
+        if (!CCustomModelLoader::IsInternalModelId(oldModelId))
+            CStreaming::RemoveModelIfNoRefs(oldModelId);
     }
 }
 
