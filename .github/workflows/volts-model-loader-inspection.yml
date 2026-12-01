@@ -57,8 +57,22 @@ jobs:
             } > "$OUT"
           done
 
-          echo "Inspection reports:"
-          ls -lh model-loader-report/
+          echo "===== FULL INSPECTION REPORTS ====="
+          for OUT in model-loader-report/*.txt; do
+            echo
+            cat "$OUT"
+          done
+
+          {
+            echo "# Volts model loader inspection"
+            for OUT in model-loader-report/*.txt; do
+              echo
+              echo '## '$(basename "$OUT")
+              echo '~~~text'
+              cat "$OUT"
+              echo '~~~'
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload disassembly reports
         uses: actions/upload-artifact@v4
