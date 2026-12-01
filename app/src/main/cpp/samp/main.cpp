@@ -413,6 +413,9 @@ void MainLoop()
         pNetGame->Process();
     }
 
+    // Process verified custom models on the game thread.
+    CCustomModelLoader::ProcessReadyModels();
+
     if (pAudioStream) {
         pAudioStream->Process();
     }
