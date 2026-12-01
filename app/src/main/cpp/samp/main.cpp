@@ -9,6 +9,7 @@
 
 #include "net/netgame.h"
 #include "game/Models/CustomModelRegistry.h"
+#include "game/Models/CustomModelLoader.h"
 #include "gui/gui.h"
 #include "gui/nexioncontrols.h"
 

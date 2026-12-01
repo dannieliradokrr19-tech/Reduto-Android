@@ -181,3 +181,28 @@ size_t CCustomModelRegistry::Count()
     std::lock_guard<std::mutex> lock(ms_mutex);
     return ms_models.size();
 }
+
+void CCustomModelRegistry::GetReadySkinIds(std::vector<int32_t>& modelIds)
+{
+    std::lock_guard<std::mutex> lock(ms_mutex);
+    modelIds.clear();
+    for (const auto& entry : ms_models) {
+        const tCustomModelInfo& info = entry.second;
+        if (info.type != 1 ||
+            info.newId < MIN_CUSTOM_SKIN_ID ||
+            info.newId > MAX_CUSTOM_SKIN_ID)
+            continue;
+
+        const auto dffKey = CustomModelFileKey(info.dffChecksum, 1);
+        const auto txdKey = CustomModelFileKey(info.txdChecksum, 2);
+        const auto dffReady = ms_readyFiles.find(dffKey);
+        const auto txdReady = ms_readyFiles.find(txdKey);
+        const auto dffPath = ms_filePaths.find(dffKey);
+        const auto txdPath = ms_filePaths.find(txdKey);
+        if (dffReady != ms_readyFiles.end() && dffReady->second &&
+            txdReady != ms_readyFiles.end() && txdReady->second &&
+            dffPath != ms_filePaths.end() && !dffPath->second.empty() &&
+            txdPath != ms_filePaths.end() && !txdPath->second.empty())
+            modelIds.push_back(info.newId);
+    }
+}

@@ -5,6 +5,7 @@
 #include <unordered_map>
 #include <mutex>
 #include <string>
+#include <vector>
 
 struct tCustomModelInfo
 {
@@ -44,6 +45,7 @@ public:
     static bool IsDownloadCompleted();
     static void Clear();
     static size_t Count();
+    static void GetReadySkinIds(std::vector<int32_t>& modelIds);
 
 private:
     static std::unordered_map<int32_t, tCustomModelInfo> ms_models;
