@@ -3,6 +3,10 @@
 #include "CustomModelRegistry.h"
 #include "ModelInfo.h"
 #include "../TxdStore.h"
+#include "../playerped.h"
+#include "../vehicle.h"
+#include "../object.h"
+#include "../Entity/CPedGTA.h"
 #include "../../net/netgame.h"
 #include "../RW/RenderWare.h"
 
