@@ -41,3 +41,23 @@ using EmuGlReadPixelsFunction = void (*)(RwInt32 x, RwInt32 y,
 extern EmuGlReadPixelsFunction emu_glReadPixels;
 
 extern RsGlobalType* RsGlobal;
+
+// GTA/RenderWare entry points needed by the 0.3.DL custom model loader.
+// Stored as raw addresses until the loader invokes them with ABI-checked wrappers.
+struct tCustomModelRwApi
+{
+    void* streamOpen{};
+    void* streamRead{};
+    void* streamClose{};
+    void* clumpGtaStreamRead{};
+    void* clumpStreamRead{};
+    void* txdGtaStreamRead{};
+    void* txdStreamRead{};
+    void* addTxdSlot{};
+    void* createTxd{};
+    void* setPedClump{};
+    void* setClump{};
+};
+
+extern tCustomModelRwApi g_customModelRwApi;
+bool IsCustomModelRwApiReady();

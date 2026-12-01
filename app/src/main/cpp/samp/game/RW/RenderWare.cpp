@@ -60,6 +60,18 @@ RwImage* 	(*RtPNGImageRead)(const RwChar* imageName);
 
 RwBool (*RwTextureDestroy)(RwTexture* texture);
 EmuGlReadPixelsFunction emu_glReadPixels = nullptr;
+tCustomModelRwApi g_customModelRwApi{};
+bool IsCustomModelRwApiReady()
+{
+    return g_customModelRwApi.streamOpen &&
+           g_customModelRwApi.streamRead &&
+           g_customModelRwApi.streamClose &&
+           g_customModelRwApi.clumpGtaStreamRead &&
+           g_customModelRwApi.txdGtaStreamRead &&
+           g_customModelRwApi.addTxdSlot &&
+           g_customModelRwApi.createTxd &&
+           g_customModelRwApi.setPedClump;
+}
 void WriteMemory(uintptr_t dest, uintptr_t src, size_t size);
 void InitRenderWareFunctions()
 {
@@ -128,29 +140,27 @@ void InitRenderWareFunctions()
 	// Use dlsym directly: CHook::getSym exits the process when a symbol is absent.
 	// These are diagnostics only; no function pointer is called until its ABI and
 	// behavior are verified against the exact libGTASA build.
-	const char* optionalModelSymbols[] = {
-		// DFF clump readers
-		"_Z20RpClumpGtaStreamReadP8RwStream",
-		"_Z21RpClumpGtaStreamRead1P8RwStream",
-		"_Z21RpClumpGtaStreamRead2P8RwStream",
-		"_Z17RpClumpStreamReadP8RwStream",
-		// TXD dictionary readers
-		"_Z28RwTexDictionaryGtaStreamReadP8RwStream",
-		"_Z25RwTexDictionaryStreamReadP8RwStream",
-		// RenderWare stream functions
-		"_Z12RwStreamOpen12RwStreamType18RwStreamAccessTypePKv",
-		"_Z12RwStreamReadP8RwStreamPvj",
-		"_Z13RwStreamCloseP8RwStreamPv",
-		"_Z17RwStreamFindChunkP8RwStreamjPjS1_",
-		// GTA TXD/model-info management
-		"_ZN9CTxdStore10AddTxdSlotEPKcS1_b",
-		"_ZN9CTxdStore6CreateEi",
-		"_ZN13CPedModelInfo8SetClumpEP7RpClump",
-		"_ZN15CClumpModelInfo8SetClumpEP7RpClump"
-	};
-	for (const char* symbol : optionalModelSymbols) {
+	// Resolve the functions confirmed in both bundled libGTASA ABIs.
+	// Keep addresses untyped here: the dedicated loader will call them only
+	// through wrappers whose signatures are checked against the disassembly.
+	auto resolveModelSymbol = [](const char* symbol) -> void* {
 		void* address = CHook::lib ? dlsym(CHook::lib, symbol) : nullptr;
-		FLog("[VoltsModels] optional symbol %s: %s", symbol,
-			address ? "FOUND" : "NOT_FOUND");
-	}
+		FLog("[VoltsModels] symbol %s: %s", symbol, address ? "FOUND" : "NOT_FOUND");
+		return address;
+	};
+
+	g_customModelRwApi.streamOpen = resolveModelSymbol("_Z12RwStreamOpen12RwStreamType18RwStreamAccessTypePKv");
+	g_customModelRwApi.streamRead = resolveModelSymbol("_Z12RwStreamReadP8RwStreamPvj");
+	g_customModelRwApi.streamClose = resolveModelSymbol("_Z13RwStreamCloseP8RwStreamPv");
+	g_customModelRwApi.clumpGtaStreamRead = resolveModelSymbol("_Z20RpClumpGtaStreamReadP8RwStream");
+	g_customModelRwApi.clumpStreamRead = resolveModelSymbol("_Z17RpClumpStreamReadP8RwStream");
+	g_customModelRwApi.txdGtaStreamRead = resolveModelSymbol("_Z28RwTexDictionaryGtaStreamReadP8RwStream");
+	g_customModelRwApi.txdStreamRead = resolveModelSymbol("_Z25RwTexDictionaryStreamReadP8RwStream");
+	g_customModelRwApi.addTxdSlot = resolveModelSymbol("_ZN9CTxdStore10AddTxdSlotEPKcS1_b");
+	g_customModelRwApi.createTxd = resolveModelSymbol("_ZN9CTxdStore6CreateEi");
+	g_customModelRwApi.setPedClump = resolveModelSymbol("_ZN13CPedModelInfo8SetClumpEP7RpClump");
+	g_customModelRwApi.setClump = resolveModelSymbol("_ZN15CClumpModelInfo8SetClumpEP7RpClump");
+
+	FLog("[VoltsModels] custom RenderWare API %s",
+		IsCustomModelRwApiReady() ? "READY" : "INCOMPLETE");
 }
