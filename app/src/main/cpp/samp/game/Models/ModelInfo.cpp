@@ -24,8 +24,8 @@ bool CModelInfo::CanAddPedModel(int index)
 {
     if (index < 0 || index >= NUM_MODEL_INFOS)
         return false;
-    if (ms_modelInfoPtrs[index] != nullptr)
-        return false;
+    // The original loader may register a ped at an already populated model
+    // index. Preserve that behavior; only guard the fixed store capacity.
     return ms_pedModelInfoStore.m_nCount < NUM_PED_MODEL_INFOS;
 }
 
