@@ -1,0 +1,111 @@
+===== armeabi-v7a =====
+ELF Header:
+  Magic:   7f 45 4c 46 01 01 01 00 00 00 00 00 00 00 00 00
+  Class:                             ELF32
+  Data:                              2's complement, little endian
+  Version:                           1 (current)
+  OS/ABI:                            UNIX - System V
+  ABI Version:                       0
+  Type:                              DYN (Shared object file)
+  Machine:                           ARM
+  Version:                           0x1
+  Entry point address:               0x1A1780
+  Start of program headers:          52 (bytes into file)
+  Start of section headers:          62577048 (bytes into file)
+  Flags:                             0x5000202
+  Size of this header:               52 (bytes)
+  Size of program headers:           32 (bytes)
+  Number of program headers:         6
+  Size of section headers:           40 (bytes)
+  Number of section headers:         36
+  Section header string table index: 33
+
+===== BUILD ID =====
+
+===== MODEL / RENDERWARE SYMBOLS =====
+001e59f0 T _Z12RwStreamOpen12RwStreamType18RwStreamAccessTypePKv
+001e56d4 T _Z12RwStreamReadP8RwStreamPvj
+001e5958 T _Z13RwStreamCloseP8RwStreamPv
+001e214e T _Z16RwStreamReadRealP8RwStreamPfj
+00215108 T _Z17RpClumpStreamReadP8RwStream
+001e1fba T _Z17RwStreamFindChunkP8RwStreamjPjS1_
+001e2124 T _Z17RwStreamReadInt16P8RwStreamPsj
+001e2178 T _Z17RwStreamReadInt32P8RwStreamPij
+005d0568 T _Z20RpClumpGtaStreamReadP8RwStream
+005d07ec T _Z21RpClumpGtaStreamRead1P8RwStream
+005d094c T _Z21RpClumpGtaStreamRead2P8RwStream
+005d0564 T _Z24RpClumpStreamReadAtomicsP8RwStreamPFP8RpAtomicS2_E
+001d5730 T _Z25RwTexDictionaryStreamReadP8RwStream
+001e21a4 T _Z27RwStreamReadChunkHeaderInfoP8RwStreamP17RwChunkHeaderInfo
+005d3514 T _Z28RwTexDictionaryGtaStreamReadP8RwStream
+005d358c T _Z29RwTexDictionaryGtaStreamRead1P8RwStream
+005d3644 T _Z29RwTexDictionaryGtaStreamRead2P8RwStreamP15RwTexDictionary
+003866c4 T _ZN13CPedModelInfo8SetClumpEP7RpClump
+00385294 T _ZN15CClumpModelInfo8SetClumpEP7RpClump
+005d3b84 T _ZN9CTxdStore10AddTxdSlotEPKcS1_b
+005d406c T _ZN9CTxdStore6CreateEi
+
+===== CANDIDATE FUNCTION DISASSEMBLY =====
+--- _Z12RwStreamOpen12RwStreamType18RwStreamAccessTypePKv ---
+
+app/src/main/jniLibs/armeabi-v7a/libGTASA.so:	file format elf32-littlearm
+--- _Z12RwStreamReadP8RwStreamPvj ---
+
+app/src/main/jniLibs/armeabi-v7a/libGTASA.so:	file format elf32-littlearm
+--- _Z13RwStreamCloseP8RwStreamPv ---
+
+app/src/main/jniLibs/armeabi-v7a/libGTASA.so:	file format elf32-littlearm
+--- _Z16RwStreamReadRealP8RwStreamPfj ---
+
+app/src/main/jniLibs/armeabi-v7a/libGTASA.so:	file format elf32-littlearm
+--- _Z17RpClumpStreamReadP8RwStream ---
+
+app/src/main/jniLibs/armeabi-v7a/libGTASA.so:	file format elf32-littlearm
+--- _Z17RwStreamFindChunkP8RwStreamjPjS1_ ---
+
+app/src/main/jniLibs/armeabi-v7a/libGTASA.so:	file format elf32-littlearm
+--- _Z17RwStreamReadInt16P8RwStreamPsj ---
+
+app/src/main/jniLibs/armeabi-v7a/libGTASA.so:	file format elf32-littlearm
+--- _Z17RwStreamReadInt32P8RwStreamPij ---
+
+app/src/main/jniLibs/armeabi-v7a/libGTASA.so:	file format elf32-littlearm
+--- _Z20RpClumpGtaStreamReadP8RwStream ---
+
+app/src/main/jniLibs/armeabi-v7a/libGTASA.so:	file format elf32-littlearm
+--- _Z21RpClumpGtaStreamRead1P8RwStream ---
+
+app/src/main/jniLibs/armeabi-v7a/libGTASA.so:	file format elf32-littlearm
+--- _Z21RpClumpGtaStreamRead2P8RwStream ---
+
+app/src/main/jniLibs/armeabi-v7a/libGTASA.so:	file format elf32-littlearm
+--- _Z24RpClumpStreamReadAtomicsP8RwStreamPFP8RpAtomicS2_E ---
+
+app/src/main/jniLibs/armeabi-v7a/libGTASA.so:	file format elf32-littlearm
+--- _Z25RwTexDictionaryStreamReadP8RwStream ---
+
+app/src/main/jniLibs/armeabi-v7a/libGTASA.so:	file format elf32-littlearm
+--- _Z27RwStreamReadChunkHeaderInfoP8RwStreamP17RwChunkHeaderInfo ---
+
+app/src/main/jniLibs/armeabi-v7a/libGTASA.so:	file format elf32-littlearm
+--- _Z28RwTexDictionaryGtaStreamReadP8RwStream ---
+
+app/src/main/jniLibs/armeabi-v7a/libGTASA.so:	file format elf32-littlearm
+--- _Z29RwTexDictionaryGtaStreamRead1P8RwStream ---
+
+app/src/main/jniLibs/armeabi-v7a/libGTASA.so:	file format elf32-littlearm
+--- _Z29RwTexDictionaryGtaStreamRead2P8RwStreamP15RwTexDictionary ---
+
+app/src/main/jniLibs/armeabi-v7a/libGTASA.so:	file format elf32-littlearm
+--- _ZN13CPedModelInfo8SetClumpEP7RpClump ---
+
+app/src/main/jniLibs/armeabi-v7a/libGTASA.so:	file format elf32-littlearm
+--- _ZN15CClumpModelInfo8SetClumpEP7RpClump ---
+
+app/src/main/jniLibs/armeabi-v7a/libGTASA.so:	file format elf32-littlearm
+--- _ZN9CTxdStore10AddTxdSlotEPKcS1_b ---
+
+app/src/main/jniLibs/armeabi-v7a/libGTASA.so:	file format elf32-littlearm
+--- _ZN9CTxdStore6CreateEi ---
+
+app/src/main/jniLibs/armeabi-v7a/libGTASA.so:	file format elf32-littlearm
