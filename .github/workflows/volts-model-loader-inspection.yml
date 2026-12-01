@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   inspect:
@@ -81,3 +81,17 @@ jobs:
           path: model-loader-report/
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish inspection report for source review
+        if: success()
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add model-loader-report/
+          if git diff --cached --quiet; then
+            echo "No report changes"
+          else
+            git commit -m "Add ARM32 and ARM64 model loader inspection report"
+            git push
+          fi
