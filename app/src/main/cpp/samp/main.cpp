@@ -353,11 +353,15 @@ JNIEXPORT void JNICALL Java_com_nexion_online_SAMP_nativeUpdateKeyboardInput(JNI
     pEnv->ReleaseStringUTFChars(text, chars);
 }
 JNIEXPORT void JNICALL Java_com_nexion_online_SAMP_nativeOnCustomModelDownloadResult(
-    JNIEnv* pEnv, jobject thiz, jint checksum, jint fileType, jboolean success, jstring filePath)
+    JNIEnv* pEnv, jobject thiz, jint checksum, jint fileType, jboolean success,
+    jstring filePath, jstring errorMessage)
 {
     if (!success || filePath == nullptr) {
-        FLog("[CustomModels] Android download failed: crc=%08X type=%d",
-             static_cast<uint32_t>(checksum), static_cast<int>(fileType));
+        const char* errorChars = errorMessage ? pEnv->GetStringUTFChars(errorMessage, nullptr) : nullptr;
+        FLog("[CustomModels] Android download failed: crc=%08X type=%d reason=%s",
+             static_cast<uint32_t>(checksum), static_cast<int>(fileType),
+             errorChars ? errorChars : "unspecified");
+        if (errorChars) pEnv->ReleaseStringUTFChars(errorMessage, errorChars);
         return;
     }
 
