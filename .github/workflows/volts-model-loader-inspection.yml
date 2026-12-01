@@ -49,11 +49,13 @@ jobs:
               "$NM" -D --defined-only "$LIB" | grep -E 'RpClump(Gta)?StreamRead|RwTexDictionary(Gta)?StreamRead|RwStream(Open|Read|Close|FindChunk)|CTxdStore.*(AddTxdSlot|Create)|C(Ped|Clump)ModelInfo.*SetClump' || true
               echo
               echo "===== CANDIDATE FUNCTION DISASSEMBLY ====="
-              while read -r SYMBOL; do
-                [ -n "$SYMBOL" ] || continue
-                echo "--- $SYMBOL ---"
-                "$OBJDUMP" -d --demangle --disassemble-symbols="$SYMBOL" "$LIB"
-              done < <("$NM" -D --defined-only "$LIB" | awk '/RpClump(Gta)?StreamRead|RwTexDictionary(Gta)?StreamRead|RwStream(Open|Read|Close|FindChunk)|CTxdStore.*(AddTxdSlot|Create)|C(Ped|Clump)ModelInfo.*SetClump/ {print $NF}')
+              while read -r ADDRESS TYPE SYMBOL; do
+                [ -n "${SYMBOL:-}" ] || continue
+                START=$((16#$ADDRESS))
+                STOP=$((START + 768))
+                echo "--- $SYMBOL @ 0x$ADDRESS (first 768 bytes) ---"
+                "$OBJDUMP" -d --demangle --start-address="$START" --stop-address="$STOP" "$LIB"
+              done < <("$NM" -D --defined-only "$LIB" | awk '/RpClump(Gta)?StreamRead|RwTexDictionary(Gta)?StreamRead|RwStream(Open|Read|Close|FindChunk)|CTxdStore.*(AddTxdSlot|Create)|C(Ped|Clump)ModelInfo.*SetClump/ {print $1, $2, $3}')
             } > "$OUT"
           done
 
