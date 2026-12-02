@@ -58,6 +58,11 @@ struct tCustomModelRwApi
     void* createTxd{};
     void* setPedClump{};
     void* setClump{};
+    void* textureGetReadCallBack{};
+    void* textureSetReadCallBack{};
+    void* textureGetFindCallBack{};
+    void* textureSetFindCallBack{};
+    void* texDictionaryFindNamedTexture{};
 };
 
 extern tCustomModelRwApi g_customModelRwApi;

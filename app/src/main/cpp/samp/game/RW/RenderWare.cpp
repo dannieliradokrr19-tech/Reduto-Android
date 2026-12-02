@@ -162,6 +162,11 @@ void InitRenderWareFunctions()
 	g_customModelRwApi.createTxd = resolveModelSymbol("_ZN9CTxdStore6CreateEi");
 	g_customModelRwApi.setPedClump = resolveModelSymbol("_ZN13CPedModelInfo8SetClumpEP7RpClump");
 	g_customModelRwApi.setClump = resolveModelSymbol("_ZN15CClumpModelInfo8SetClumpEP7RpClump");
+	g_customModelRwApi.textureGetReadCallBack = resolveModelSymbol("_Z24RwTextureGetReadCallBackv");
+	g_customModelRwApi.textureSetReadCallBack = resolveModelSymbol("_Z24RwTextureSetReadCallBackPFP9RwTexturePKcS2_E");
+	g_customModelRwApi.textureGetFindCallBack = resolveModelSymbol("_Z24RwTextureGetFindCallBackv");
+	g_customModelRwApi.textureSetFindCallBack = resolveModelSymbol("_Z24RwTextureSetFindCallBackPFP9RwTexturePKcE");
+	g_customModelRwApi.texDictionaryFindNamedTexture = resolveModelSymbol("_Z31RwTexDictionaryFindNamedTextureP15RwTexDictionaryPKc");
 
 	FLog("[VoltsModels] custom RenderWare API %s",
 		IsCustomModelRwApiReady() ? "READY" : "INCOMPLETE");

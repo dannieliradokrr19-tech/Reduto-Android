@@ -28,6 +28,13 @@ namespace
     using RwStreamFindChunkFn = int (*)(void*, uint32_t, uint32_t*, uint32_t*);
     using RwTxdReadFn = void* (*)(void*);
     using RpClumpReadFn = void* (*)(void*);
+    using RwTextureReadFn = void* (*)(const char*, const char*);
+    using RwTextureFindFn = void* (*)(const char*);
+    using RwTextureGetReadCallBackFn = RwTextureReadFn (*)();
+    using RwTextureSetReadCallBackFn = RwTextureReadFn (*)(RwTextureReadFn);
+    using RwTextureGetFindCallBackFn = RwTextureFindFn (*)();
+    using RwTextureSetFindCallBackFn = RwTextureFindFn (*)(RwTextureFindFn);
+    using RwTexDictionaryFindNamedTextureFn = void* (*)(void*, const char*);
 
     // GTA's TXD/clump readers expect the outer chunk header to be consumed:
     // they start by searching for the STRUCT chunk inside the asset. Opening a
@@ -51,6 +58,108 @@ namespace
     std::unordered_map<int32_t, tLoadedCustomSkin> g_loadedSkins;
     std::unordered_map<int32_t, int32_t> g_customToInternal;
     std::unordered_map<int32_t, std::chrono::steady_clock::time_point> g_retryAfter;
+
+    // Mobile GTA resolves streamed material textures through the engine's
+    // texture databases, not through the RwTexDictionary held in a TXD slot.
+    // A custom TXD has no .idx database, and registering the empty slot made
+    // CTxdStore::SetCurrentTxd push a null database, crashing every later
+    // texture lookup at TextureDatabaseRuntime::GetTexture. Instead, chain the
+    // RenderWare texture-read callback and answer from our parsed dictionaries.
+    std::vector<void*> g_customTxdDictionaries;
+    RwTextureReadFn g_previousTextureRead = nullptr;
+    RwTextureFindFn g_previousTextureFind = nullptr;
+    bool g_textureCallbackInstalled = false;
+
+    void* FindCustomTexture(const char* name)
+    {
+        if (name == nullptr || name[0] == '\0')
+            return nullptr;
+        auto find = reinterpret_cast<RwTexDictionaryFindNamedTextureFn>(
+            g_customModelRwApi.texDictionaryFindNamedTexture);
+        if (!find)
+            return nullptr;
+
+        std::lock_guard<std::mutex> lock(g_loadedMutex);
+        for (void* dictionary : g_customTxdDictionaries)
+        {
+            if (void* texture = find(dictionary, name))
+                return texture;
+        }
+        return nullptr;
+    }
+
+    void* CustomTextureRead(const char* name, const char* mask)
+    {
+        if (void* texture = FindCustomTexture(name))
+            return texture;
+        return g_previousTextureRead ? g_previousTextureRead(name, mask) : nullptr;
+    }
+
+    void* CustomTextureFind(const char* name)
+    {
+        if (void* texture = FindCustomTexture(name))
+            return texture;
+        return g_previousTextureFind ? g_previousTextureFind(name) : nullptr;
+    }
+
+    void InstallTextureReadCallback()
+    {
+        if (g_textureCallbackInstalled)
+            return;
+        if (!g_customModelRwApi.textureGetReadCallBack ||
+            !g_customModelRwApi.textureSetReadCallBack ||
+            !g_customModelRwApi.textureGetFindCallBack ||
+            !g_customModelRwApi.textureSetFindCallBack)
+        {
+            FLog("[VoltsModels] RenderWare texture callbacks unavailable");
+            return;
+        }
+
+        auto getRead = reinterpret_cast<RwTextureGetReadCallBackFn>(
+            g_customModelRwApi.textureGetReadCallBack);
+        auto setRead = reinterpret_cast<RwTextureSetReadCallBackFn>(
+            g_customModelRwApi.textureSetReadCallBack);
+        auto getFind = reinterpret_cast<RwTextureGetFindCallBackFn>(
+            g_customModelRwApi.textureGetFindCallBack);
+        auto setFind = reinterpret_cast<RwTextureSetFindCallBackFn>(
+            g_customModelRwApi.textureSetFindCallBack);
+
+        // RwTextureRead checks the find callback first and only falls back to
+        // the read callback, so both must be chained.
+        g_previousTextureFind = getFind();
+        g_previousTextureRead = getRead();
+        setFind(&CustomTextureFind);
+        setRead(&CustomTextureRead);
+        g_textureCallbackInstalled = true;
+        FLog("[VoltsModels] texture callbacks installed (find=%p read=%p)",
+             reinterpret_cast<void*>(g_previousTextureFind),
+             reinterpret_cast<void*>(g_previousTextureRead));
+    }
+
+    void AddTextureDictionary(void* dictionary)
+    {
+        if (!dictionary)
+            return;
+        std::lock_guard<std::mutex> lock(g_loadedMutex);
+        for (void* existing : g_customTxdDictionaries)
+            if (existing == dictionary)
+                return;
+        g_customTxdDictionaries.push_back(dictionary);
+    }
+
+    void RemoveTextureDictionary(void* dictionary)
+    {
+        std::lock_guard<std::mutex> lock(g_loadedMutex);
+        for (auto it = g_customTxdDictionaries.begin();
+             it != g_customTxdDictionaries.end(); ++it)
+        {
+            if (*it == dictionary)
+            {
+                g_customTxdDictionaries.erase(it);
+                return;
+            }
+        }
+    }
 
     bool IsRetryPostponed(int32_t modelId)
     {
@@ -154,38 +263,6 @@ namespace
             return false;
         }
 
-        char txdName[20]{};
-        std::snprintf(txdName, sizeof(txdName), "vskin_%d", customId);
-        CTxdStore::BindPool();
-        const int32_t txdSlot = CTxdStore::AddTxdSlot(txdName, "generic", true);
-        if (txdSlot < 0)
-        {
-            FLog("[VoltsModels] AddTxdSlot failed for skin %d", customId);
-            return false;
-        }
-        if (!CTxdStore::ms_pTxdPool || txdSlot >= CTxdStore::ms_pTxdPool->m_nSize)
-        {
-            FLog("[VoltsModels] TXD pool unavailable for skin %d (slot=%d pool=%p size=%d)",
-                 customId, txdSlot, static_cast<void*>(CTxdStore::ms_pTxdPool),
-                 CTxdStore::ms_pTxdPool ? CTxdStore::ms_pTxdPool->m_nSize : -1);
-            return false;
-        }
-
-        TxdDef* txdDef = CTxdStore::ms_pTxdPool->GetAt(txdSlot);
-        if (!txdDef)
-        {
-            FLog("[VoltsModels] TXD slot %d is not allocated for skin %d", txdSlot, customId);
-            return false;
-        }
-
-        txdDef->m_pRwDictionary = reinterpret_cast<uintptr_t*>(loaded.txdDictionary);
-        txdDef->m_wRefsCount = 1;
-        txdDef->m_wParentIndex = -1;
-
-        // GTA expects pedestrian model infos to live in its fixed
-        // ms_pedModelInfoStore, not in a heap allocation. A heap object may
-        // look valid in the model pointer table but is outside the game's
-        // managed ped-info pool and can be ignored by streaming/render paths.
         if (!CModelInfo::CanAddPedModel(internalId))
         {
             FLog("[VoltsModels] ped model-info store is full for skin %d (%zu/%d)",
@@ -205,15 +282,18 @@ namespace
         *pedInfo = *baseInfo; // keep base animation, ped type and collision metadata
         pedInfo->m_pRwClump = nullptr;
         pedInfo->m_nRefCount = 0;
-        pedInfo->m_nTxdIndex = static_cast<int16_t>(txdSlot);
+        // Keep the base ped's TXD slot. The custom TXD has no mobile texture
+        // database (.idx), so pointing m_nTxdIndex at a fresh slot would make
+        // CTxdStore::SetCurrentTxd register a null database. Textures are
+        // supplied by the installed RenderWare read callback instead.
+        pedInfo->m_nTxdIndex = baseInfo->m_nTxdIndex;
+        char txdName[20]{};
+        std::snprintf(txdName, sizeof(txdName), "vskin_%d", customId);
         pedInfo->SetModelName(txdName);
         std::snprintf(pedInfo->m_modelName, sizeof(pedInfo->m_modelName),
                       "vskin_%d", customId);
 
-        CTxdStore::PushCurrentTxd();
-        CTxdStore::SetCurrentTxd(txdSlot);
         pedInfo->CClumpModelInfo__SetClump(reinterpret_cast<RpClump*>(loaded.clump));
-        CTxdStore::PopCurrentTxd();
 
         if (pedInfo->m_pRwClump != reinterpret_cast<RwClump*>(loaded.clump))
         {
@@ -224,9 +304,9 @@ namespace
         // AddPedModel already registered this pointer in ms_modelInfoPtrs.
         g_customToInternal.emplace(customId, internalId);
         loaded.internalModelId = internalId;
-        loaded.txdSlot = txdSlot;
-        FLog("[VoltsModels] registered custom skin %d -> GTA slot %d (base=%d, TXD=%d)",
-             customId, internalId, info.baseId, txdSlot);
+        loaded.txdSlot = -1;
+        FLog("[VoltsModels] registered custom skin %d -> GTA slot %d (base=%d)",
+             customId, internalId, info.baseId);
         return true;
     }
 
@@ -301,11 +381,23 @@ void CCustomModelLoader::ProcessReadyModels()
                 ? g_customModelRwApi.clumpGtaStreamRead
                 : g_customModelRwApi.clumpStreamRead;
 
+            InstallTextureReadCallback();
+
             if (!LoadStreamAsset(txdPath, txdReader, true,
-                                 loaded.txdDictionary, "TXD", modelId) ||
-                !LoadStreamAsset(dffPath, clumpReader, false,
+                                 loaded.txdDictionary, "TXD", modelId))
+            {
+                PostponeRetry(modelId);
+                continue;
+            }
+
+            // Register the dictionary before the DFF parse so material
+            // texture names resolve through CustomTextureRead.
+            AddTextureDictionary(loaded.txdDictionary);
+
+            if (!LoadStreamAsset(dffPath, clumpReader, false,
                                  loaded.clump, "DFF", modelId))
             {
+                RemoveTextureDictionary(loaded.txdDictionary);
                 PostponeRetry(modelId);
                 continue;
             }
@@ -315,6 +407,8 @@ void CCustomModelLoader::ProcessReadyModels()
 
         if (!RegisterSkinModel(modelId, info, loaded))
         {
+            if (!alreadyParsed)
+                RemoveTextureDictionary(loaded.txdDictionary);
             PostponeRetry(modelId);
             continue;
         }
