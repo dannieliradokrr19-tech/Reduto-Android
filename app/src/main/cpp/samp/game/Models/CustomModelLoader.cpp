@@ -183,11 +183,12 @@ namespace
     // The exact correction depends on the exporter, so it is driven by a
     // small text file that is re-read on every registration:
     //
-    //   rx=90 ry=0 rz=0 yaw=0 scale=1 lift=auto
+    //   rx=0 ry=-90 rz=0 yaw=0 scale=1 lift=auto axis=z
     //
     // Angles are degrees, lift is "auto" (lowest point to z=0) or a number
-    // added to z, mode=off disables the pass. Editing the file and asking
-    // the server for the skin again retunes the model without a rebuild.
+    // added to the chosen axis, mode=off disables the pass. Editing the file
+    // and asking the server for the skin again retunes the model without a
+    // rebuild.
     struct PedMorphTargetLayout
     {
         void* parentGeometry;          // 0x00
@@ -201,14 +202,20 @@ namespace
 
     struct SkinTransformConfig
     {
-        float rx{-90.0f};
-        float ry{0.0f};
+        // Runtime bind bbox of the source mesh is X=1.83 (head to feet),
+        // Y=0.47 (front to back), Z=1.19 (shoulder to shoulder): the body
+        // lies along X. Ry(-90) carries X onto the world Z axis and leaves
+        // Y as the front/back axis, so the ped stands with the soles at
+        // z=0 after the auto lift. Flip rx to 180 if the model faces
+        // backwards; the height axis stays vertical either way.
+        float rx{0.0f};
+        float ry{-90.0f};
         float rz{0.0f};
         float yaw{0.0f};
         float scale{1.0f};
         float lift{0.0f};
         bool autoLift{true};
-        char axis{'y'};
+        char axis{'z'};
         bool enabled{true};
         bool debug{false};
         std::string signature{"default"};
@@ -225,6 +232,7 @@ namespace
     struct GeometryBakeState
     {
         std::string signature;
+        void* morphTargets{};
         std::vector<MorphSnapshot> morphs;
     };
 
@@ -234,10 +242,15 @@ namespace
     void RebuildTransformSignature(SkinTransformConfig& config)
     {
         char buffer[160];
+        char lift[24];
+        if (config.autoLift)
+            snprintf(lift, sizeof(lift), "auto");
+        else
+            snprintf(lift, sizeof(lift), "%.3f", config.lift);
         snprintf(buffer, sizeof(buffer),
-                 "rx=%.2f ry=%.2f rz=%.2f yaw=%.2f scale=%.4f axis=%c lift=%s%.3f debug=%d",
+                 "rx=%.2f ry=%.2f rz=%.2f yaw=%.2f scale=%.4f axis=%c lift=%s debug=%d",
                  config.rx, config.ry, config.rz, config.yaw, config.scale, config.axis,
-                 config.autoLift ? "auto" : "", config.lift, config.debug ? 1 : 0);
+                 lift, config.debug ? 1 : 0);
         config.signature = buffer;
     }
 
@@ -354,8 +367,9 @@ namespace
             const float y3 = x2 * sz + y2 * cz;
             const float z3 = z2;
 
-            // The bind rig is Y-up, so the facing spin is about Y.
-            return RwV3d{x3 * cw + z3 * sw, y3, -x3 * sw + z3 * cw};
+            // After the bake the height axis is Z, so the facing spin is
+            // about the world up axis.
+            return RwV3d{x3 * cw - y3 * sw, x3 * sw + y3 * cw, z3};
         }
     };
 
@@ -442,6 +456,13 @@ namespace
 
         std::lock_guard<std::mutex> lock(g_bakeMutex);
         GeometryBakeState& state = g_bakedGeometries[geometry];
+        // A recycled geometry address must not inherit the old snapshot.
+        if (state.morphTargets != targets)
+        {
+            state.morphs.clear();
+            state.signature.clear();
+            state.morphTargets = targets;
+        }
         if (state.signature == config.signature && !state.morphs.empty())
             return atomicPointer;
 
