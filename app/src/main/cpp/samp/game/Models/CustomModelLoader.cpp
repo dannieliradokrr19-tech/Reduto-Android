@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <cctype>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -200,13 +201,14 @@ namespace
 
     struct SkinTransformConfig
     {
-        float rx{90.0f};
+        float rx{-90.0f};
         float ry{0.0f};
         float rz{0.0f};
         float yaw{0.0f};
         float scale{1.0f};
         float lift{0.0f};
         bool autoLift{true};
+        char axis{'y'};
         bool enabled{true};
         bool debug{false};
         std::string signature{"default"};
@@ -233,8 +235,8 @@ namespace
     {
         char buffer[160];
         snprintf(buffer, sizeof(buffer),
-                 "rx=%.2f ry=%.2f rz=%.2f yaw=%.2f scale=%.4f lift=%s%.3f debug=%d",
-                 config.rx, config.ry, config.rz, config.yaw, config.scale,
+                 "rx=%.2f ry=%.2f rz=%.2f yaw=%.2f scale=%.4f axis=%c lift=%s%.3f debug=%d",
+                 config.rx, config.ry, config.rz, config.yaw, config.scale, config.axis,
                  config.autoLift ? "auto" : "", config.lift, config.debug ? 1 : 0);
         config.signature = buffer;
     }
@@ -284,6 +286,12 @@ namespace
                         config.autoLift = false;
                         config.lift = strtof(value.c_str(), nullptr);
                     }
+                }
+                else if (key == "axis" && !value.empty())
+                {
+                    const char axis = static_cast<char>(tolower(value[0]));
+                    if (axis == 'x' || axis == 'y' || axis == 'z')
+                        config.axis = axis;
                 }
                 else if (key == "mode")
                     config.enabled = value != "off" && value != "0" && value != "false";
@@ -346,7 +354,8 @@ namespace
             const float y3 = x2 * sz + y2 * cz;
             const float z3 = z2;
 
-            return RwV3d{x3 * cw - y3 * sw, x3 * sw + y3 * cw, z3};
+            // The bind rig is Y-up, so the facing spin is about Y.
+            return RwV3d{x3 * cw + z3 * sw, y3, -x3 * sw + z3 * cw};
         }
     };
 
@@ -462,13 +471,18 @@ namespace
             }
         }
 
-        float minZ = 1.0e30f;
+        float axisMin = 1.0e30f;
         for (const MorphSnapshot& snapshot : state.morphs)
             if (snapshot.target->vertices)
                 for (int32_t vertex = 0; vertex < geometry->numVertices; ++vertex)
-                    if (snapshot.target->vertices[vertex].z < minZ)
-                        minZ = snapshot.target->vertices[vertex].z;
-        const float lift = config.autoLift ? (std::isfinite(minZ) ? -minZ : 0.0f) : config.lift;
+                {
+                    const RwV3d& position = snapshot.target->vertices[vertex];
+                    const float value = config.axis == 'x' ? position.x
+                        : config.axis == 'z' ? position.z : position.y;
+                    if (value < axisMin) axisMin = value;
+                }
+        const float lift = config.autoLift
+            ? (std::isfinite(axisMin) ? -axisMin : 0.0f) : config.lift;
 
         for (MorphSnapshot& snapshot : state.morphs)
         {
@@ -476,7 +490,12 @@ namespace
                 continue;
             for (int32_t vertex = 0; vertex < geometry->numVertices; ++vertex)
             {
-                snapshot.target->vertices[vertex].z += lift;
+                if (config.axis == 'x')
+                    snapshot.target->vertices[vertex].x += lift;
+                else if (config.axis == 'z')
+                    snapshot.target->vertices[vertex].z += lift;
+                else
+                    snapshot.target->vertices[vertex].y += lift;
                 if (snapshot.target->normals)
                 {
                     RwV3d normal = rotator.Apply(snapshot.target->normals[vertex]);
