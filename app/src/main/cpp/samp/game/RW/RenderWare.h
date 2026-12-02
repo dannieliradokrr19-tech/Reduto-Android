@@ -63,6 +63,9 @@ struct tCustomModelRwApi
     void* textureGetFindCallBack{};
     void* textureSetFindCallBack{};
     void* texDictionaryFindNamedTexture{};
+    void* frameCreate{};
+    void* frameAddChild{};
+    void* frameUpdateObjects{};
 };
 
 extern tCustomModelRwApi g_customModelRwApi;

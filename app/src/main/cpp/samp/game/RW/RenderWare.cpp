@@ -167,6 +167,9 @@ void InitRenderWareFunctions()
 	g_customModelRwApi.textureGetFindCallBack = resolveModelSymbol("_Z24RwTextureGetFindCallBackv");
 	g_customModelRwApi.textureSetFindCallBack = resolveModelSymbol("_Z24RwTextureSetFindCallBackPFP9RwTexturePKcE");
 	g_customModelRwApi.texDictionaryFindNamedTexture = resolveModelSymbol("_Z31RwTexDictionaryFindNamedTextureP15RwTexDictionaryPKc");
+	g_customModelRwApi.frameCreate = resolveModelSymbol("_Z13RwFrameCreatev");
+	g_customModelRwApi.frameAddChild = resolveModelSymbol("_Z15RwFrameAddChildP7RwFrameS0_");
+	g_customModelRwApi.frameUpdateObjects = resolveModelSymbol("_Z20RwFrameUpdateObjectsP7RwFrame");
 
 	FLog("[VoltsModels] custom RenderWare API %s",
 		IsCustomModelRwApiReady() ? "READY" : "INCOMPLETE");

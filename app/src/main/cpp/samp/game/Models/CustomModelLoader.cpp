@@ -35,6 +35,9 @@ namespace
     using RwTextureGetFindCallBackFn = RwTextureFindFn (*)();
     using RwTextureSetFindCallBackFn = RwTextureFindFn (*)(RwTextureFindFn);
     using RwTexDictionaryFindNamedTextureFn = void* (*)(void*, const char*);
+    using RwFrameCreateFn = void* (*)();
+    using RwFrameAddChildFn = void* (*)(void*, void*);
+    using RwFrameUpdateObjectsFn = void* (*)(void*);
 
     // GTA's TXD/clump readers expect the outer chunk header to be consumed:
     // they start by searching for the STRUCT chunk inside the asset. Opening a
@@ -159,6 +162,64 @@ namespace
                 return;
             }
         }
+    }
+
+    // Converted ped DFFs (Unity/IV-style rigs) arrive authored Y-up with the
+    // origin at the pelvis. GTA SA renders peds Z-up with the origin at the
+    // feet. The clump's own frame cannot carry the fix: CEntity::UpdateRW
+    // overwrites its modelling matrix with the entity placement every tick,
+    // so the correction lives on a wrapper frame that the entity matrix
+    // drives while the DFF root keeps the rotation and lift.
+    void NormalizePedClumpOrientation(void* clump, int32_t customId)
+    {
+        auto frameCreate = reinterpret_cast<RwFrameCreateFn>(
+            g_customModelRwApi.frameCreate);
+        auto frameAddChild = reinterpret_cast<RwFrameAddChildFn>(
+            g_customModelRwApi.frameAddChild);
+        auto frameUpdateObjects = reinterpret_cast<RwFrameUpdateObjectsFn>(
+            g_customModelRwApi.frameUpdateObjects);
+        if (!frameCreate || !frameAddChild || !frameUpdateObjects)
+        {
+            FLog("[VoltsModels] frame API unavailable, skin %d keeps DFF pose",
+                 customId);
+            return;
+        }
+
+        auto rwClump = reinterpret_cast<RpClump*>(clump);
+        RwFrame* root = RpClumpGetFrame(rwClump);
+        if (!root)
+        {
+            FLog("[VoltsModels] skin %d clump has no root frame", customId);
+            return;
+        }
+
+        RwFrame* wrapper = static_cast<RwFrame*>(frameCreate());
+        if (!wrapper)
+        {
+            FLog("[VoltsModels] could not allocate frame wrapper for skin %d",
+                 customId);
+            return;
+        }
+
+        // Source space: +Y up, -Z front (walk pose), origin at the pelvis
+        // (soles at -0.98). Target space: GTA ped space, +Z up, +Y front,
+        // origin at the feet. In RenderWare's row-vector convention each row
+        // is the image of a local axis, so: +X -> +X, +Y -> +Z, +Z -> -Y.
+        // The position then lifts the pelvis so the soles land on the origin.
+        static constexpr float kStandLift = 0.98f;
+        RwMatrix* matrix = RwFrameGetMatrix(root);
+        matrix->right = RwV3d{1.0f, 0.0f,  0.0f};
+        matrix->up    = RwV3d{0.0f, 0.0f,  1.0f};
+        matrix->at    = RwV3d{0.0f, -1.0f, 0.0f};
+        matrix->pos   = RwV3d{0.0f, 0.0f,  kStandLift};
+        RwMatrixUpdate(matrix);
+
+        frameAddChild(wrapper, root);
+        RpClumpSetFrame(rwClump, wrapper);
+        frameUpdateObjects(wrapper);
+
+        FLog("[VoltsModels] stood up skin %d (up=+Z front=+Y lift=%.2f)",
+             customId, kStandLift);
     }
 
     bool IsRetryPostponed(int32_t modelId)
@@ -300,6 +361,8 @@ namespace
             FLog("[VoltsModels] GTA did not attach DFF clump for skin %d", customId);
             return false;
         }
+
+        NormalizePedClumpOrientation(loaded.clump, customId);
 
         // AddPedModel already registered this pointer in ms_modelInfoPtrs.
         g_customToInternal.emplace(customId, internalId);
