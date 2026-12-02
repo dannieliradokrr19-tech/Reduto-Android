@@ -167,9 +167,10 @@ namespace
     // Converted ped DFFs (Unity/IV-style rigs) arrive authored Y-up with the
     // origin at the pelvis. GTA SA renders peds Z-up with the origin at the
     // feet. The clump's own frame cannot carry the fix: CEntity::UpdateRW
-    // overwrites its modelling matrix with the entity placement every tick,
-    // so the correction lives on a wrapper frame that the entity matrix
-    // drives while the DFF root keeps the rotation and lift.
+    // overwrites that matrix with the entity placement every tick, and the
+    // animation system rewrites the DFF root (the skeleton root) every tick
+    // too. So the correction lives on its own frame between the placement
+    // frame and the skeleton: placement -> orientation -> DFF root.
     void NormalizePedClumpOrientation(void* clump, int32_t customId)
     {
         auto frameCreate = reinterpret_cast<RwFrameCreateFn>(
@@ -186,18 +187,18 @@ namespace
         }
 
         auto rwClump = reinterpret_cast<RpClump*>(clump);
-        RwFrame* root = RpClumpGetFrame(rwClump);
-        if (!root)
+        RwFrame* skeleton = RpClumpGetFrame(rwClump);
+        if (!skeleton)
         {
             FLog("[VoltsModels] skin %d clump has no root frame", customId);
             return;
         }
 
-        RwFrame* wrapper = static_cast<RwFrame*>(frameCreate());
-        if (!wrapper)
+        RwFrame* placement = static_cast<RwFrame*>(frameCreate());
+        RwFrame* orientation = static_cast<RwFrame*>(frameCreate());
+        if (!placement || !orientation)
         {
-            FLog("[VoltsModels] could not allocate frame wrapper for skin %d",
-                 customId);
+            FLog("[VoltsModels] could not allocate frames for skin %d", customId);
             return;
         }
 
@@ -207,16 +208,20 @@ namespace
         // is the image of a local axis, so: +X -> +X, +Y -> +Z, +Z -> -Y.
         // The position then lifts the pelvis so the soles land on the origin.
         static constexpr float kStandLift = 0.98f;
-        RwMatrix* matrix = RwFrameGetMatrix(root);
+        RwMatrix* matrix = RwFrameGetMatrix(orientation);
         matrix->right = RwV3d{1.0f, 0.0f,  0.0f};
         matrix->up    = RwV3d{0.0f, 0.0f,  1.0f};
         matrix->at    = RwV3d{0.0f, -1.0f, 0.0f};
         matrix->pos   = RwV3d{0.0f, 0.0f,  kStandLift};
         RwMatrixUpdate(matrix);
 
-        frameAddChild(wrapper, root);
-        RpClumpSetFrame(rwClump, wrapper);
-        frameUpdateObjects(wrapper);
+        // The clump frame is the one entity placement is written into, so it
+        // stays clean. The skeleton hangs under the orientation frame; any
+        // animation that rewrites the DFF root leaves the correction intact.
+        frameAddChild(placement, orientation);
+        frameAddChild(orientation, skeleton);
+        RpClumpSetFrame(rwClump, placement);
+        frameUpdateObjects(placement);
 
         FLog("[VoltsModels] stood up skin %d (up=+Z front=+Y lift=%.2f)",
              customId, kStandLift);
