@@ -1866,10 +1866,19 @@ stFile* NvFOpen(const char* r0, const char* r1, int r2, int r3)
 {
     strcpy(lastFile, r1);
 
-    static char path[255]{};
+    // O NvFOpen também recebe caminhos absolutos do carregador de modelos
+    // personalizados. Não acrescente g_pszStorage novamente nesses casos.
+    static char path[1024]{};
     memset(path, 0, sizeof(path));
 
-    sprintf(path, "%s%s", g_pszStorage, r1);
+    if (r1[0] == '/')
+    {
+        snprintf(path, sizeof(path), "%s", r1);
+    }
+    else
+    {
+        snprintf(path, sizeof(path), "%s%s", g_pszStorage, r1);
+    }
 
     // ----------------------------
     if(!strncmp(r1+12, "mainV1.scm", 10))
