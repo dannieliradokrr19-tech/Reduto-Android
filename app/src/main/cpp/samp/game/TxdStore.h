@@ -33,6 +33,7 @@ public:
 
 public:
     static void InjectHooks();
+    static void BindPool();
 
     static void PushCurrentTxd();
     static void PopCurrentTxd();

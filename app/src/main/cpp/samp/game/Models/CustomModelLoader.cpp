@@ -156,11 +156,18 @@ namespace
 
         char txdName[20]{};
         std::snprintf(txdName, sizeof(txdName), "vskin_%d", customId);
+        CTxdStore::BindPool();
         const int32_t txdSlot = CTxdStore::AddTxdSlot(txdName, "generic", true);
-        if (txdSlot < 0 || !CTxdStore::ms_pTxdPool ||
-            txdSlot >= CTxdStore::ms_pTxdPool->m_nSize)
+        if (txdSlot < 0)
         {
-            FLog("[VoltsModels] cannot allocate TXD slot for skin %d", customId);
+            FLog("[VoltsModels] AddTxdSlot failed for skin %d", customId);
+            return false;
+        }
+        if (!CTxdStore::ms_pTxdPool || txdSlot >= CTxdStore::ms_pTxdPool->m_nSize)
+        {
+            FLog("[VoltsModels] TXD pool unavailable for skin %d (slot=%d pool=%p size=%d)",
+                 customId, txdSlot, static_cast<void*>(CTxdStore::ms_pTxdPool),
+                 CTxdStore::ms_pTxdPool ? CTxdStore::ms_pTxdPool->m_nSize : -1);
             return false;
         }
 

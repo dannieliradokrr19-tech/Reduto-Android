@@ -15,6 +15,22 @@ void CTxdStore::RemoveTxd(int32 index) {
 
 void CTxdStore::InjectHooks() {
   //  CHook::Redirect(g_libGTASA, 0x0055BF14, &CTxdStore::GetNumRefs);
+    BindPool();
+}
+
+void CTxdStore::BindPool() {
+    if (ms_pTxdPool)
+        return;
+
+    // The live pool lives in the game's ms_pTxdPool global. AddTxdSlot itself
+    // loads it through this GOT slot; reading the same slot binds both bundled
+    // ABIs to the game's pool instead of leaving the static null.
+    const uintptr_t got = g_libGTASA + (VER_x32 ? 0x679A64 : 0x8514E8);
+    const uintptr_t global = *reinterpret_cast<const uintptr_t*>(got);
+    if (!global)
+        return;
+
+    ms_pTxdPool = *reinterpret_cast<CTxdPool**>(global);
 }
 
 int32 CTxdStore::FindTxdSlot(const char *name) {
