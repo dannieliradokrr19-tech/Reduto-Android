@@ -11,10 +11,15 @@
 #include "../RW/RenderWare.h"
 
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
 #include <memory>
 #include <mutex>
+#include <sstream>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -167,15 +172,21 @@ namespace
         }
     }
 
-    // Converted ped DFFs (Unity/IV-style rigs) arrive authored Y-up with the
-    // origin at the pelvis. GTA SA renders peds Z-up with the origin at the
-    // feet. Frames cannot carry this fix: CClumpModelInfo::SetClump binds the
-    // animation hierarchy before this loader runs, the animation system
-    // rewrites every skeleton matrix each tick, and CEntity::UpdateRW owns the
-    // clump frame. The only data the skin pipeline consumes untouched every
-    // frame is the bind geometry, so stand the mesh up in place: rotate the
-    // positions by +90 degrees around X (+Y up -> +Z up) and lift the pelvis
-    // so the soles land on the origin. Normals rotate with the positions.
+    // Converted ped DFFs arrive in the exporter's bind space: Y-up rigs,
+    // odd origin, sometimes odd scale. GTA SA renders peds Z-up with the
+    // origin at the soles, and the animation system rewrites every skeleton
+    // matrix each tick, so frames cannot hold a fix. The only data the skin
+    // pipeline consumes untouched every frame is the bind geometry, so the
+    // correction is baked into the vertices and normals here.
+    //
+    // The exact correction depends on the exporter, so it is driven by a
+    // small text file that is re-read on every registration:
+    //
+    //   rx=90 ry=0 rz=0 yaw=0 scale=1 lift=auto
+    //
+    // Angles are degrees, lift is "auto" (lowest point to z=0) or a number
+    // added to z, mode=off disables the pass. Editing the file and asking
+    // the server for the skin again retunes the model without a rebuild.
     struct PedMorphTargetLayout
     {
         void* parentGeometry;          // 0x00
@@ -187,8 +198,202 @@ namespace
     static_assert(offsetof(PedMorphTargetLayout, vertices) == (VER_x32 ? 0x14 : 0x18));
     static_assert(offsetof(PedMorphTargetLayout, normals) == (VER_x32 ? 0x18 : 0x20));
 
+    struct SkinTransformConfig
+    {
+        float rx{90.0f};
+        float ry{0.0f};
+        float rz{0.0f};
+        float yaw{0.0f};
+        float scale{1.0f};
+        float lift{0.0f};
+        bool autoLift{true};
+        bool enabled{true};
+        bool debug{false};
+        std::string signature{"default"};
+        std::string source{"defaults"};
+    };
+
+    struct MorphSnapshot
+    {
+        PedMorphTargetLayout* target{};
+        std::vector<RwV3d> vertices;
+        std::vector<RwV3d> normals;
+    };
+
+    struct GeometryBakeState
+    {
+        std::string signature;
+        std::vector<MorphSnapshot> morphs;
+    };
+
     std::mutex g_bakeMutex;
-    std::vector<void*> g_bakedGeometries;
+    std::unordered_map<void*, GeometryBakeState> g_bakedGeometries;
+
+    void RebuildTransformSignature(SkinTransformConfig& config)
+    {
+        char buffer[160];
+        snprintf(buffer, sizeof(buffer),
+                 "rx=%.2f ry=%.2f rz=%.2f yaw=%.2f scale=%.4f lift=%s%.3f debug=%d",
+                 config.rx, config.ry, config.rz, config.yaw, config.scale,
+                 config.autoLift ? "auto" : "", config.lift, config.debug ? 1 : 0);
+        config.signature = buffer;
+    }
+
+    void ParseTransformConfig(const std::string& text, SkinTransformConfig& config)
+    {
+        std::istringstream lines(text);
+        std::string line;
+        while (std::getline(lines, line))
+        {
+            const auto comment = line.find('#');
+            if (comment != std::string::npos)
+                line.erase(comment);
+            for (char& character : line)
+                if (character == ',' || character == '\t')
+                    character = ' ';
+
+            std::istringstream tokens(line);
+            std::string token;
+            while (tokens >> token)
+            {
+                const auto separator = token.find('=');
+                const std::string key = separator == std::string::npos
+                    ? token : token.substr(0, separator);
+                const std::string value = separator == std::string::npos
+                    ? std::string{} : token.substr(separator + 1);
+
+                if (key == "rx")
+                    config.rx = strtof(value.c_str(), nullptr);
+                else if (key == "ry")
+                    config.ry = strtof(value.c_str(), nullptr);
+                else if (key == "rz")
+                    config.rz = strtof(value.c_str(), nullptr);
+                else if (key == "yaw")
+                    config.yaw = strtof(value.c_str(), nullptr);
+                else if (key == "scale")
+                {
+                    const float scale = strtof(value.c_str(), nullptr);
+                    config.scale = scale > 0.0f ? scale : 1.0f;
+                }
+                else if (key == "lift")
+                {
+                    if (value == "auto")
+                        config.autoLift = true;
+                    else
+                    {
+                        config.autoLift = false;
+                        config.lift = strtof(value.c_str(), nullptr);
+                    }
+                }
+                else if (key == "mode")
+                    config.enabled = value != "off" && value != "0" && value != "false";
+                else if (key == "debug")
+                    config.debug = value == "1" || value == "on" || value == "true";
+            }
+        }
+    }
+
+    SkinTransformConfig LoadTransformConfig()
+    {
+        static const char* candidates[] = {
+            "/sdcard/Download/volts_skin.txt",
+            "/storage/emulated/0/Download/volts_skin.txt",
+            "/sdcard/Android/data/com.nexion.online/files/volts_skin.txt",
+            "volts_skin.txt",
+        };
+
+        SkinTransformConfig config;
+        for (const char* path : candidates)
+        {
+            std::ifstream file(path);
+            if (!file.good())
+                continue;
+            std::stringstream buffer;
+            buffer << file.rdbuf();
+            ParseTransformConfig(buffer.str(), config);
+            config.source = path;
+            break;
+        }
+        RebuildTransformSignature(config);
+        return config;
+    }
+
+    struct SkinRotator
+    {
+        float cx, sx, cy, sy, cz, sz, cw, sw;
+
+        explicit SkinRotator(const SkinTransformConfig& config)
+        {
+            constexpr float degToRad = 3.14159265358979323846f / 180.0f;
+            cx = cosf(config.rx * degToRad); sx = sinf(config.rx * degToRad);
+            cy = cosf(config.ry * degToRad); sy = sinf(config.ry * degToRad);
+            cz = cosf(config.rz * degToRad); sz = sinf(config.rz * degToRad);
+            cw = cosf(config.yaw * degToRad); sw = sinf(config.yaw * degToRad);
+        }
+
+        // Column-vector convention: X, then Y, then Z, then the facing yaw.
+        RwV3d Apply(const RwV3d& v) const
+        {
+            const float y1 = v.y * cx - v.z * sx;
+            const float z1 = v.y * sx + v.z * cx;
+            const float x1 = v.x;
+
+            const float x2 = x1 * cy + z1 * sy;
+            const float z2 = -x1 * sy + z1 * cy;
+            const float y2 = y1;
+
+            const float x3 = x2 * cz - y2 * sz;
+            const float y3 = x2 * sz + y2 * cz;
+            const float z3 = z2;
+
+            return RwV3d{x3 * cw - y3 * sw, x3 * sw + y3 * cw, z3};
+        }
+    };
+
+    void SnapshotMorphs(RpGeometry* geometry, PedMorphTargetLayout* targets,
+                        std::vector<MorphSnapshot>& snapshots)
+    {
+        snapshots.resize(geometry->numMorphTargets);
+        for (int32_t morph = 0; morph < geometry->numMorphTargets; ++morph)
+        {
+            PedMorphTargetLayout& target = targets[morph];
+            MorphSnapshot& snapshot = snapshots[morph];
+            snapshot.target = &target;
+            if (target.vertices)
+                snapshot.vertices.assign(target.vertices, target.vertices + geometry->numVertices);
+            if (target.normals)
+                snapshot.normals.assign(target.normals, target.normals + geometry->numVertices);
+        }
+    }
+
+    void RestoreMorphs(std::vector<MorphSnapshot>& snapshots)
+    {
+        for (MorphSnapshot& snapshot : snapshots)
+        {
+            if (snapshot.target && snapshot.target->vertices && !snapshot.vertices.empty())
+                memcpy(snapshot.target->vertices, snapshot.vertices.data(),
+                       snapshot.vertices.size() * sizeof(RwV3d));
+            if (snapshot.target && snapshot.target->normals && !snapshot.normals.empty())
+                memcpy(snapshot.target->normals, snapshot.normals.data(),
+                       snapshot.normals.size() * sizeof(RwV3d));
+        }
+    }
+
+    void BoundingBox(const RwV3d* vertices, int32_t count, float bounds[6])
+    {
+        bounds[0] = bounds[1] = bounds[2] = 1.0e30f;
+        bounds[3] = bounds[4] = bounds[5] = -1.0e30f;
+        for (int32_t vertex = 0; vertex < count; ++vertex)
+        {
+            const RwV3d& position = vertices[vertex];
+            if (position.x < bounds[0]) bounds[0] = position.x;
+            if (position.y < bounds[1]) bounds[1] = position.y;
+            if (position.z < bounds[2]) bounds[2] = position.z;
+            if (position.x > bounds[3]) bounds[3] = position.x;
+            if (position.y > bounds[4]) bounds[4] = position.y;
+            if (position.z > bounds[5]) bounds[5] = position.z;
+        }
+    }
 
     void* BakeStandingAtomic(void* atomicPointer, void*)
     {
@@ -210,62 +415,83 @@ namespace
             targets->vertices == nullptr || geometry->numMorphTargets <= 0)
             return atomicPointer;
 
-        {
-            std::lock_guard<std::mutex> lock(g_bakeMutex);
-            for (void* baked : g_bakedGeometries)
-                if (baked == geometry)
-                    return atomicPointer;
-            g_bakedGeometries.push_back(geometry);
-        }
+        const SkinTransformConfig config = LoadTransformConfig();
+        FLog("[VoltsModels] transform %s (source=%s)",
+             config.signature.c_str(), config.source.c_str());
 
-        // Decide by the bind pose itself: a Y-up source is taller along Y
-        // than deep along Z; a GTA-authored ped is the other way around.
-        // This keeps already-correct custom skins untouched.
-        const RwV3d* sourceVertices = targets->vertices;
-        float minY = sourceVertices[0].y;
-        float maxY = minY;
-        float minZ = sourceVertices[0].z;
-        float maxZ = minZ;
-        for (int32_t vertex = 1; vertex < geometry->numVertices; ++vertex)
+        if (!config.enabled)
         {
-            const RwV3d& position = sourceVertices[vertex];
-            if (position.y < minY) minY = position.y;
-            if (position.y > maxY) maxY = position.y;
-            if (position.z < minZ) minZ = position.z;
-            if (position.z > maxZ) maxZ = position.z;
+            FLog("[VoltsModels] transform disabled, geometry left as authored");
+            return atomicPointer;
         }
-        if ((maxY - minY) <= (maxZ - minZ))
+        if ((geometry->flags & rpGEOMETRYNATIVE) != 0)
         {
-            FLog("[VoltsModels] skin geometry already Z-up (y=%.2f z=%.2f), left as is",
-                 maxY - minY, maxZ - minZ);
+            FLog("[VoltsModels] geometry 0x%p flags=0x%x is native, vertices are not editable here",
+                 static_cast<void*>(geometry), static_cast<unsigned>(geometry->flags));
             return atomicPointer;
         }
 
-        // Source space: +Y up, -Z front, origin wherever the converter left
-        // it. Target: +Z up, +Y front (ped forward), origin at the soles.
-        // Row-vector convention: (x, y, z) -> (x, -z, y), then lift by the
-        // lowest source Y so the feet land on the entity origin.
-        const float standLift = -minY;
-        for (int32_t target = 0; target < geometry->numMorphTargets; ++target)
+        std::lock_guard<std::mutex> lock(g_bakeMutex);
+        GeometryBakeState& state = g_bakedGeometries[geometry];
+        if (state.signature == config.signature && !state.morphs.empty())
+            return atomicPointer;
+
+        if (state.morphs.empty())
+            SnapshotMorphs(geometry, targets, state.morphs);
+        else
+            RestoreMorphs(state.morphs);
+
+        float before[6];
+        if (!state.morphs.empty() && !state.morphs[0].vertices.empty())
+            BoundingBox(state.morphs[0].vertices.data(), geometry->numVertices, before);
+        else
+            memset(before, 0, sizeof(before));
+
+        const SkinRotator rotator(config);
+        for (MorphSnapshot& snapshot : state.morphs)
         {
-            PedMorphTargetLayout& morph = targets[target];
-            if (morph.vertices == nullptr)
+            if (!snapshot.target->vertices)
                 continue;
             for (int32_t vertex = 0; vertex < geometry->numVertices; ++vertex)
             {
-                const RwV3d position = morph.vertices[vertex];
-                morph.vertices[vertex] = RwV3d{
-                    position.x, -position.z, position.y + standLift};
-                if (morph.normals != nullptr)
+                RwV3d& position = snapshot.target->vertices[vertex];
+                position = rotator.Apply(position);
+                position.x *= config.scale;
+                position.y *= config.scale;
+                position.z *= config.scale;
+            }
+        }
+
+        float minZ = 1.0e30f;
+        for (const MorphSnapshot& snapshot : state.morphs)
+            if (snapshot.target->vertices)
+                for (int32_t vertex = 0; vertex < geometry->numVertices; ++vertex)
+                    if (snapshot.target->vertices[vertex].z < minZ)
+                        minZ = snapshot.target->vertices[vertex].z;
+        const float lift = config.autoLift ? (std::isfinite(minZ) ? -minZ : 0.0f) : config.lift;
+
+        for (MorphSnapshot& snapshot : state.morphs)
+        {
+            if (!snapshot.target->vertices)
+                continue;
+            for (int32_t vertex = 0; vertex < geometry->numVertices; ++vertex)
+            {
+                snapshot.target->vertices[vertex].z += lift;
+                if (snapshot.target->normals)
                 {
-                    const RwV3d normal = morph.normals[vertex];
-                    morph.normals[vertex] = RwV3d{normal.x, -normal.z, normal.y};
+                    RwV3d normal = rotator.Apply(snapshot.target->normals[vertex]);
+                    const float length = sqrtf(normal.x * normal.x + normal.y * normal.y +
+                                               normal.z * normal.z);
+                    if (length > 1.0e-6f)
+                        snapshot.target->normals[vertex] =
+                            RwV3d{normal.x / length, normal.y / length, normal.z / length};
                 }
             }
         }
 
-        // The geometry now stands; its cached bounds still describe the old
-        // lying pose and would cull the ped at the wrong spot.
+        float after[6];
+        BoundingBox(targets->vertices, geometry->numVertices, after);
+
         auto calcSphere = reinterpret_cast<RpMorphTargetCalcBoundingSphereFn>(
             g_customModelRwApi.morphTargetCalcBoundingSphere);
         if (calcSphere)
@@ -276,9 +502,30 @@ namespace
             atomic->worldBoundingSphere = sphere;
         }
 
-        FLog("[VoltsModels] baked standing pose, %d verts, %d morphs, y=%.2f z=%.2f lift=%.2f, %zu geometries",
-             geometry->numVertices, geometry->numMorphTargets,
-             maxY - minY, maxZ - minZ, standLift, g_bakedGeometries.size());
+        FLog("[VoltsModels] baked geometry %p: before x=[%.2f..%.2f] y=[%.2f..%.2f] z=[%.2f..%.2f]",
+             static_cast<void*>(geometry), before[0], before[3], before[1], before[4],
+             before[2], before[5]);
+        FLog("[VoltsModels] baked geometry %p: after  x=[%.2f..%.2f] y=[%.2f..%.2f] z=[%.2f..%.2f] lift=%.3f morphs=%zu",
+             static_cast<void*>(geometry), after[0], after[3], after[1], after[4],
+             after[2], after[5], lift, state.morphs.size());
+
+        if (config.debug)
+        {
+            char sample[256];
+            int written = 0;
+            const int32_t limit = geometry->numVertices < 6 ? geometry->numVertices : 6;
+            for (int32_t vertex = 0; vertex < limit; ++vertex)
+            {
+                const RwV3d& position = targets->vertices[vertex];
+                written += snprintf(sample + written, sizeof(sample) - written,
+                                    " (%.3f,%.3f,%.3f)", position.x, position.y, position.z);
+                if (written < 0 || written >= static_cast<int>(sizeof(sample)))
+                    break;
+            }
+            FLog("[VoltsModels] vertex sample:%s", sample);
+        }
+
+        state.signature = config.signature;
         return atomicPointer;
     }
 
