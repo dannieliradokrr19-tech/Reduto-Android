@@ -69,6 +69,7 @@ bool IsCustomModelRwApiReady()
     // mandatory can disable the loader even when both asset readers are ready.
     return g_customModelRwApi.streamOpen &&
            g_customModelRwApi.streamClose &&
+           g_customModelRwApi.streamFindChunk &&
            (g_customModelRwApi.clumpGtaStreamRead || g_customModelRwApi.clumpStreamRead) &&
            (g_customModelRwApi.txdGtaStreamRead || g_customModelRwApi.txdStreamRead);
 }
@@ -152,6 +153,7 @@ void InitRenderWareFunctions()
 	g_customModelRwApi.streamOpen = resolveModelSymbol("_Z12RwStreamOpen12RwStreamType18RwStreamAccessTypePKv");
 	g_customModelRwApi.streamRead = resolveModelSymbol("_Z12RwStreamReadP8RwStreamPvj");
 	g_customModelRwApi.streamClose = resolveModelSymbol("_Z13RwStreamCloseP8RwStreamPv");
+	g_customModelRwApi.streamFindChunk = resolveModelSymbol("_Z17RwStreamFindChunkP8RwStreamjPjS1_");
 	g_customModelRwApi.clumpGtaStreamRead = resolveModelSymbol("_Z20RpClumpGtaStreamReadP8RwStream");
 	g_customModelRwApi.clumpStreamRead = resolveModelSymbol("_Z17RpClumpStreamReadP8RwStream");
 	g_customModelRwApi.txdGtaStreamRead = resolveModelSymbol("_Z28RwTexDictionaryGtaStreamReadP8RwStream");

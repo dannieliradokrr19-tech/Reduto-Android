@@ -10,6 +10,7 @@
 #include "../../net/netgame.h"
 #include "../RW/RenderWare.h"
 
+#include <chrono>
 #include <cstdio>
 #include <memory>
 #include <mutex>
@@ -24,8 +25,17 @@ namespace
 {
     using RwStreamOpenFn = void* (*)(int, int, const void*);
     using RwStreamCloseFn = int (*)(void*, void*);
+    using RwStreamFindChunkFn = int (*)(void*, uint32_t, uint32_t*, uint32_t*);
     using RwTxdReadFn = void* (*)(void*);
     using RpClumpReadFn = void* (*)(void*);
+
+    // GTA's TXD/clump readers expect the outer chunk header to be consumed:
+    // they start by searching for the STRUCT chunk inside the asset. Opening a
+    // file and calling them directly hands them the TEXDICTIONARY/CLUMP header
+    // instead, so they reject every valid file.
+    constexpr uint32_t rwID_CLUMP = 0x10;
+    constexpr uint32_t rwID_TEXDICTIONARY = 0x16;
+    constexpr auto kRetryDelay = std::chrono::seconds(3);
 
     struct tLoadedCustomSkin
     {
@@ -40,6 +50,26 @@ namespace
     std::mutex g_loadedMutex;
     std::unordered_map<int32_t, tLoadedCustomSkin> g_loadedSkins;
     std::unordered_map<int32_t, int32_t> g_customToInternal;
+    std::unordered_map<int32_t, std::chrono::steady_clock::time_point> g_retryAfter;
+
+    bool IsRetryPostponed(int32_t modelId)
+    {
+        std::lock_guard<std::mutex> lock(g_loadedMutex);
+        const auto it = g_retryAfter.find(modelId);
+        return it != g_retryAfter.end() && std::chrono::steady_clock::now() < it->second;
+    }
+
+    void PostponeRetry(int32_t modelId)
+    {
+        std::lock_guard<std::mutex> lock(g_loadedMutex);
+        g_retryAfter[modelId] = std::chrono::steady_clock::now() + kRetryDelay;
+    }
+
+    void ClearRetry(int32_t modelId)
+    {
+        std::lock_guard<std::mutex> lock(g_loadedMutex);
+        g_retryAfter.erase(modelId);
+    }
 
     bool LoadStreamAsset(const std::string& path, void* reader, bool isTxd,
                          void*& result, const char* assetName, int32_t modelId)
@@ -59,6 +89,18 @@ namespace
         {
             FLog("[VoltsModels] cannot open %s for skin %d: %s",
                  assetName, modelId, path.c_str());
+            return false;
+        }
+
+        // Consume the outer chunk header first. Both the GTA and stock readers
+        // begin by looking for the inner STRUCT chunk, mirroring
+        // CFileLoader::LoadTxd / CFileLoader::LoadClumpFile.
+        auto findChunk = reinterpret_cast<RwStreamFindChunkFn>(g_customModelRwApi.streamFindChunk);
+        const uint32_t chunkType = isTxd ? rwID_TEXDICTIONARY : rwID_CLUMP;
+        if (!findChunk || !findChunk(stream, chunkType, nullptr, nullptr))
+        {
+            closeStream(stream, nullptr);
+            FLog("[VoltsModels] %s outer chunk not found for skin %d", assetName, modelId);
             return false;
         }
 
@@ -226,6 +268,8 @@ void CCustomModelLoader::ProcessReadyModels()
             modelId < CCustomModelRegistry::MIN_CUSTOM_SKIN_ID ||
             modelId > CCustomModelRegistry::MAX_CUSTOM_SKIN_ID)
             continue;
+        if (IsRetryPostponed(modelId))
+            continue;
 
         tLoadedCustomSkin loaded{};
         bool alreadyParsed = false;
@@ -251,22 +295,28 @@ void CCustomModelLoader::ProcessReadyModels()
                 : g_customModelRwApi.clumpStreamRead;
 
             if (!LoadStreamAsset(txdPath, txdReader, true,
-                                 loaded.txdDictionary, "TXD", modelId))
-                continue;
-            if (!LoadStreamAsset(dffPath, clumpReader, false,
+                                 loaded.txdDictionary, "TXD", modelId) ||
+                !LoadStreamAsset(dffPath, clumpReader, false,
                                  loaded.clump, "DFF", modelId))
+            {
+                PostponeRetry(modelId);
                 continue;
+            }
             loaded.txdPath = txdPath;
             loaded.dffPath = dffPath;
         }
 
         if (!RegisterSkinModel(modelId, info, loaded))
+        {
+            PostponeRetry(modelId);
             continue;
+        }
 
         {
             std::lock_guard<std::mutex> lock(g_loadedMutex);
             g_loadedSkins[modelId] = loaded;
         }
+        ClearRetry(modelId);
         ApplyToExistingPlayers(modelId, info.baseId);
     }
 }

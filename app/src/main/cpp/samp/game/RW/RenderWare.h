@@ -49,6 +49,7 @@ struct tCustomModelRwApi
     void* streamOpen{};
     void* streamRead{};
     void* streamClose{};
+    void* streamFindChunk{};
     void* clumpGtaStreamRead{};
     void* clumpStreamRead{};
     void* txdGtaStreamRead{};
