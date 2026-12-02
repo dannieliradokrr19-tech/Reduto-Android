@@ -11,6 +11,7 @@
 #include "../RW/RenderWare.h"
 
 #include <chrono>
+#include <cstddef>
 #include <cstdio>
 #include <memory>
 #include <mutex>
@@ -38,6 +39,8 @@ namespace
     using RwFrameCreateFn = void* (*)();
     using RwFrameAddChildFn = void* (*)(void*, void*);
     using RwFrameUpdateObjectsFn = void* (*)(void*);
+    using RpClumpForAllAtomicsFn = void* (*)(void*, void* (*)(void*, void*), void*);
+    using RpMorphTargetCalcBoundingSphereFn = void (*)(const void*, void*);
 
     // GTA's TXD/clump readers expect the outer chunk header to be consumed:
     // they start by searching for the STRUCT chunk inside the asset. Opening a
@@ -166,65 +169,137 @@ namespace
 
     // Converted ped DFFs (Unity/IV-style rigs) arrive authored Y-up with the
     // origin at the pelvis. GTA SA renders peds Z-up with the origin at the
-    // feet. The clump's own frame cannot carry the fix: CEntity::UpdateRW
-    // overwrites that matrix with the entity placement every tick, and the
-    // animation system rewrites the DFF root (the skeleton root) every tick
-    // too. So the correction lives on its own frame between the placement
-    // frame and the skeleton: placement -> orientation -> DFF root.
+    // feet. Frames cannot carry this fix: CClumpModelInfo::SetClump binds the
+    // animation hierarchy before this loader runs, the animation system
+    // rewrites every skeleton matrix each tick, and CEntity::UpdateRW owns the
+    // clump frame. The only data the skin pipeline consumes untouched every
+    // frame is the bind geometry, so stand the mesh up in place: rotate the
+    // positions by +90 degrees around X (+Y up -> +Z up) and lift the pelvis
+    // so the soles land on the origin. Normals rotate with the positions.
+    struct PedMorphTargetLayout
+    {
+        void* parentGeometry;          // 0x00
+        float boundingSphereCenter[3]; // 0x08
+        float boundingSphereRadius;    // 0x14
+        RwV3d* vertices;               // 0x18
+        RwV3d* normals;                // 0x20
+    };
+    static_assert(offsetof(PedMorphTargetLayout, vertices) == (VER_x32 ? 0x14 : 0x18));
+    static_assert(offsetof(PedMorphTargetLayout, normals) == (VER_x32 ? 0x18 : 0x20));
+
+    std::mutex g_bakeMutex;
+    std::vector<void*> g_bakedGeometries;
+
+    void* BakeStandingAtomic(void* atomicPointer, void*)
+    {
+        auto atomic = static_cast<RpAtomic*>(atomicPointer);
+        RpGeometry* geometry = atomic ? atomic->geometry : nullptr;
+        auto targets = geometry && geometry->morphTarget
+            ? reinterpret_cast<PedMorphTargetLayout*>(geometry->morphTarget)
+            : nullptr;
+        FLog("[VoltsModels] atomic %p geom %p verts=%d morphs=%d flags=0x%x mtarget=%p vptr=%p vb=%p mesh=%p",
+             atomicPointer, static_cast<void*>(geometry),
+             geometry ? geometry->numVertices : 0,
+             geometry ? geometry->numMorphTargets : 0,
+             geometry ? static_cast<unsigned>(geometry->flags) : 0u,
+             geometry ? static_cast<void*>(geometry->morphTarget) : nullptr,
+             targets ? static_cast<void*>(targets->vertices) : nullptr,
+             geometry ? reinterpret_cast<void*>(geometry->vertexBuffer) : nullptr,
+             geometry ? static_cast<void*>(geometry->mesh) : nullptr);
+        if (!geometry || !targets || geometry->numVertices <= 0 ||
+            targets->vertices == nullptr || geometry->numMorphTargets <= 0)
+            return atomicPointer;
+
+        {
+            std::lock_guard<std::mutex> lock(g_bakeMutex);
+            for (void* baked : g_bakedGeometries)
+                if (baked == geometry)
+                    return atomicPointer;
+            g_bakedGeometries.push_back(geometry);
+        }
+
+        // Decide by the bind pose itself: a Y-up source is taller along Y
+        // than deep along Z; a GTA-authored ped is the other way around.
+        // This keeps already-correct custom skins untouched.
+        const RwV3d* sourceVertices = targets->vertices;
+        float minY = sourceVertices[0].y;
+        float maxY = minY;
+        float minZ = sourceVertices[0].z;
+        float maxZ = minZ;
+        for (int32_t vertex = 1; vertex < geometry->numVertices; ++vertex)
+        {
+            const RwV3d& position = sourceVertices[vertex];
+            if (position.y < minY) minY = position.y;
+            if (position.y > maxY) maxY = position.y;
+            if (position.z < minZ) minZ = position.z;
+            if (position.z > maxZ) maxZ = position.z;
+        }
+        if ((maxY - minY) <= (maxZ - minZ))
+        {
+            FLog("[VoltsModels] skin geometry already Z-up (y=%.2f z=%.2f), left as is",
+                 maxY - minY, maxZ - minZ);
+            return atomicPointer;
+        }
+
+        // Source space: +Y up, -Z front, origin wherever the converter left
+        // it. Target: +Z up, +Y front (ped forward), origin at the soles.
+        // Row-vector convention: (x, y, z) -> (x, -z, y), then lift by the
+        // lowest source Y so the feet land on the entity origin.
+        const float standLift = -minY;
+        for (int32_t target = 0; target < geometry->numMorphTargets; ++target)
+        {
+            PedMorphTargetLayout& morph = targets[target];
+            if (morph.vertices == nullptr)
+                continue;
+            for (int32_t vertex = 0; vertex < geometry->numVertices; ++vertex)
+            {
+                const RwV3d position = morph.vertices[vertex];
+                morph.vertices[vertex] = RwV3d{
+                    position.x, -position.z, position.y + standLift};
+                if (morph.normals != nullptr)
+                {
+                    const RwV3d normal = morph.normals[vertex];
+                    morph.normals[vertex] = RwV3d{normal.x, -normal.z, normal.y};
+                }
+            }
+        }
+
+        // The geometry now stands; its cached bounds still describe the old
+        // lying pose and would cull the ped at the wrong spot.
+        auto calcSphere = reinterpret_cast<RpMorphTargetCalcBoundingSphereFn>(
+            g_customModelRwApi.morphTargetCalcBoundingSphere);
+        if (calcSphere)
+        {
+            RwSphere sphere{};
+            calcSphere(geometry->morphTarget, &sphere);
+            atomic->boundingSphere = sphere;
+            atomic->worldBoundingSphere = sphere;
+        }
+
+        FLog("[VoltsModels] baked standing pose, %d verts, %d morphs, y=%.2f z=%.2f lift=%.2f, %zu geometries",
+             geometry->numVertices, geometry->numMorphTargets,
+             maxY - minY, maxZ - minZ, standLift, g_bakedGeometries.size());
+        return atomicPointer;
+    }
+
     void NormalizePedClumpOrientation(void* clump, int32_t customId)
     {
-        auto frameCreate = reinterpret_cast<RwFrameCreateFn>(
-            g_customModelRwApi.frameCreate);
-        auto frameAddChild = reinterpret_cast<RwFrameAddChildFn>(
-            g_customModelRwApi.frameAddChild);
-        auto frameUpdateObjects = reinterpret_cast<RwFrameUpdateObjectsFn>(
-            g_customModelRwApi.frameUpdateObjects);
-        if (!frameCreate || !frameAddChild || !frameUpdateObjects)
+        auto forAllAtomics = reinterpret_cast<RpClumpForAllAtomicsFn>(
+            g_customModelRwApi.clumpForAllAtomics);
+        if (!forAllAtomics)
         {
-            FLog("[VoltsModels] frame API unavailable, skin %d keeps DFF pose",
+            FLog("[VoltsModels] atomic iterator unavailable, skin %d keeps DFF pose",
                  customId);
             return;
         }
-
-        auto rwClump = reinterpret_cast<RpClump*>(clump);
-        RwFrame* skeleton = RpClumpGetFrame(rwClump);
-        if (!skeleton)
+        if (!clump)
         {
-            FLog("[VoltsModels] skin %d clump has no root frame", customId);
+            FLog("[VoltsModels] skin %d has no clump", customId);
             return;
         }
 
-        RwFrame* placement = static_cast<RwFrame*>(frameCreate());
-        RwFrame* orientation = static_cast<RwFrame*>(frameCreate());
-        if (!placement || !orientation)
-        {
-            FLog("[VoltsModels] could not allocate frames for skin %d", customId);
-            return;
-        }
-
-        // Source space: +Y up, -Z front (walk pose), origin at the pelvis
-        // (soles at -0.98). Target space: GTA ped space, +Z up, +Y front,
-        // origin at the feet. In RenderWare's row-vector convention each row
-        // is the image of a local axis, so: +X -> +X, +Y -> +Z, +Z -> -Y.
-        // The position then lifts the pelvis so the soles land on the origin.
-        static constexpr float kStandLift = 0.98f;
-        RwMatrix* matrix = RwFrameGetMatrix(orientation);
-        matrix->right = RwV3d{1.0f, 0.0f,  0.0f};
-        matrix->up    = RwV3d{0.0f, 0.0f,  1.0f};
-        matrix->at    = RwV3d{0.0f, -1.0f, 0.0f};
-        matrix->pos   = RwV3d{0.0f, 0.0f,  kStandLift};
-        RwMatrixUpdate(matrix);
-
-        // The clump frame is the one entity placement is written into, so it
-        // stays clean. The skeleton hangs under the orientation frame; any
-        // animation that rewrites the DFF root leaves the correction intact.
-        frameAddChild(placement, orientation);
-        frameAddChild(orientation, skeleton);
-        RpClumpSetFrame(rwClump, placement);
-        frameUpdateObjects(placement);
-
-        FLog("[VoltsModels] stood up skin %d (up=+Z front=+Y lift=%.2f)",
-             customId, kStandLift);
+        forAllAtomics(clump, BakeStandingAtomic, nullptr);
+        FLog("[VoltsModels] geometry orientation pass done for skin %d", customId);
     }
 
     bool IsRetryPostponed(int32_t modelId)
