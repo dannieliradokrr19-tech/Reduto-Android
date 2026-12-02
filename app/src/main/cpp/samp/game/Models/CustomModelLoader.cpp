@@ -40,7 +40,6 @@ namespace
     std::mutex g_loadedMutex;
     std::unordered_map<int32_t, tLoadedCustomSkin> g_loadedSkins;
     std::unordered_map<int32_t, int32_t> g_customToInternal;
-    std::unordered_map<int32_t, std::unique_ptr<CPedModelInfo>> g_customPedInfos;
 
     bool LoadStreamAsset(const std::string& path, void* reader, bool isTxd,
                          void*& result, const char* assetName, int32_t modelId)
@@ -134,7 +133,26 @@ namespace
         txdDef->m_wRefsCount = 1;
         txdDef->m_wParentIndex = -1;
 
-        auto pedInfo = std::make_unique<CPedModelInfo>();
+        // GTA expects pedestrian model infos to live in its fixed
+        // ms_pedModelInfoStore, not in a heap allocation. A heap object may
+        // look valid in the model pointer table but is outside the game's
+        // managed ped-info pool and can be ignored by streaming/render paths.
+        if (!CModelInfo::CanAddPedModel(internalId))
+        {
+            FLog("[VoltsModels] ped model-info store is full for skin %d (%zu/%d)",
+                 customId, CModelInfo::ms_pedModelInfoStore.m_nCount,
+                 CModelInfo::NUM_PED_MODEL_INFOS);
+            return false;
+        }
+
+        CPedModelInfo* pedInfo = CModelInfo::AddPedModel(internalId);
+        if (!pedInfo)
+        {
+            FLog("[VoltsModels] GTA could not allocate ped model-info for skin %d",
+                 customId);
+            return false;
+        }
+
         *pedInfo = *baseInfo; // keep base animation, ped type and collision metadata
         pedInfo->m_pRwClump = nullptr;
         pedInfo->m_nRefCount = 0;
@@ -154,8 +172,7 @@ namespace
             return false;
         }
 
-        CModelInfo::SetModelInfo(internalId, pedInfo.get());
-        g_customPedInfos.emplace(customId, std::move(pedInfo));
+        // AddPedModel already registered this pointer in ms_modelInfoPtrs.
         g_customToInternal.emplace(customId, internalId);
         loaded.internalModelId = internalId;
         loaded.txdSlot = txdSlot;
