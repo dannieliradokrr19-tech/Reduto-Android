@@ -69,8 +69,8 @@ bool IsCustomModelRwApiReady()
     // mandatory can disable the loader even when both asset readers are ready.
     return g_customModelRwApi.streamOpen &&
            g_customModelRwApi.streamClose &&
-           g_customModelRwApi.clumpGtaStreamRead &&
-           g_customModelRwApi.txdGtaStreamRead;
+           (g_customModelRwApi.clumpGtaStreamRead || g_customModelRwApi.clumpStreamRead) &&
+           (g_customModelRwApi.txdGtaStreamRead || g_customModelRwApi.txdStreamRead);
 }
 void WriteMemory(uintptr_t dest, uintptr_t src, size_t size);
 void InitRenderWareFunctions()
