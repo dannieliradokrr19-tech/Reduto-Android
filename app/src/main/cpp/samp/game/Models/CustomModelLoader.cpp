@@ -42,8 +42,8 @@ namespace
     std::unordered_map<int32_t, int32_t> g_customToInternal;
     std::unordered_map<int32_t, std::unique_ptr<CPedModelInfo>> g_customPedInfos;
 
-    bool LoadStreamAsset(const std::string& path, void* reader, void*& result,
-                         const char* assetName, int32_t modelId)
+    bool LoadStreamAsset(const std::string& path, void* reader, bool isTxd,
+                         void*& result, const char* assetName, int32_t modelId)
     {
         result = nullptr;
         if (path.empty() || !reader || !g_customModelRwApi.streamOpen ||
@@ -63,7 +63,9 @@ namespace
             return false;
         }
 
-        if (reader == g_customModelRwApi.txdGtaStreamRead)
+        // Prefer GTA's stream reader, but fall back to the standard RenderWare
+        // reader when that symbol is not exported by this libGTASA build.
+        if (isTxd)
             result = reinterpret_cast<RwTxdReadFn>(reader)(stream);
         else
             result = reinterpret_cast<RpClumpReadFn>(reader)(stream);
@@ -224,10 +226,17 @@ void CCustomModelLoader::ProcessReadyModels()
 
         if (!alreadyParsed)
         {
-            if (!LoadStreamAsset(txdPath, g_customModelRwApi.txdGtaStreamRead,
+            void* txdReader = g_customModelRwApi.txdGtaStreamRead
+                ? g_customModelRwApi.txdGtaStreamRead
+                : g_customModelRwApi.txdStreamRead;
+            void* clumpReader = g_customModelRwApi.clumpGtaStreamRead
+                ? g_customModelRwApi.clumpGtaStreamRead
+                : g_customModelRwApi.clumpStreamRead;
+
+            if (!LoadStreamAsset(txdPath, txdReader, true,
                                  loaded.txdDictionary, "TXD", modelId))
                 continue;
-            if (!LoadStreamAsset(dffPath, g_customModelRwApi.clumpGtaStreamRead,
+            if (!LoadStreamAsset(dffPath, clumpReader, false,
                                  loaded.clump, "DFF", modelId))
                 continue;
             loaded.txdPath = txdPath;
