@@ -702,11 +702,12 @@ namespace
     // normally attaches the skinned pipeline is skipped. Without it the skin
     // data and animation hierarchy exist, but the atomic keeps the default
     // pipeline and renders its bind vertices as static geometry.
-    RpAtomic* AttachSkinPipeline(RpAtomic* atomic, void* data)
+    void* AttachSkinPipeline(void* atomicPointer, void* data)
     {
         auto* audit = static_cast<SkinPipelineAudit*>(data);
+        auto* atomic = static_cast<RpAtomic*>(atomicPointer);
         if (!atomic)
-            return atomic;
+            return atomicPointer;
         ++audit->atomics;
 
         RpGeometry* geometry = atomic->geometry;
@@ -715,7 +716,7 @@ namespace
         {
             ++audit->staticGeometry;
             FLog("[VoltsModels] atomic %p has no skin, static geometry", atomic);
-            return atomic;
+            return atomicPointer;
         }
 
         ++audit->skinned;
@@ -724,7 +725,7 @@ namespace
              atomic, static_cast<void*>(skin), RpSkinGetNumBones(skin),
              static_cast<int>(RpSkinAtomicGetType(atomic)),
              static_cast<void*>(RpSkinAtomicGetHAnimHierarchy(atomic)));
-        return atomic;
+        return atomicPointer;
     }
 
     void NormalizePedClumpOrientation(void* clump, int32_t customId)
