@@ -3,6 +3,7 @@
 //
 
 #include "RenderWare.h"
+#include "../vendor/armhook/patch.h"
 
 RwObject* GetFirstObjectCallback(RwObject* object, void* data) {
     *(RwObject**)(data) = object;
@@ -32,6 +33,12 @@ RpHAnimHierarchy* GetAnimHierarchyFromSkinClump(RpClump* clump) {
         RpClumpForAllAtomics(clump, SkinAtomicGetHAnimHierarchCB, &anim);
         return anim;
     }
+    return nullptr;
+}
+
+RpHAnimHierarchy* GetAnimHierarchyFromClump(RpClump* clump) {
+    return CHook::CallFunction<RpHAnimHierarchy*>(
+        g_libGTASA + (VER_x32 ? 0 : 0x6F55D4), clump);
 }
 
 // name not from Android

@@ -436,6 +436,18 @@ namespace
              targets ? static_cast<void*>(targets->vertices) : nullptr,
              geometry ? reinterpret_cast<void*>(geometry->vertexBuffer) : nullptr,
              geometry ? static_cast<void*>(geometry->mesh) : nullptr);
+
+        // A skinned geometry must stay in its authored bind pose. The skin's
+        // inverse bind matrices already carry the source orientation, and the
+        // render pipeline applies them to every vertex. Rotating the vertices
+        // here would rotate the mesh a second time once a bone moves.
+        if (geometry && RpSkinGeometryGetSkin(geometry) != nullptr)
+        {
+            FLog("[VoltsModels] geometry %p is skinned, keeping authored bind vertices",
+                 static_cast<void*>(geometry));
+            return atomicPointer;
+        }
+
         if (!geometry || !targets || geometry->numVertices <= 0 ||
             targets->vertices == nullptr || geometry->numMorphTargets <= 0)
             return atomicPointer;
@@ -678,6 +690,43 @@ namespace
              customId, renamed);
     }
 
+    struct SkinPipelineAudit
+    {
+        int32_t atomics{};
+        int32_t skinned{};
+        int32_t staticGeometry{};
+    };
+
+    // RpClumpGtaStreamRead builds atomics by hand and never runs the atomic
+    // plugin stream callbacks, so the skin plugin's "always" callback that
+    // normally attaches the skinned pipeline is skipped. Without it the skin
+    // data and animation hierarchy exist, but the atomic keeps the default
+    // pipeline and renders its bind vertices as static geometry.
+    RpAtomic* AttachSkinPipeline(RpAtomic* atomic, void* data)
+    {
+        auto* audit = static_cast<SkinPipelineAudit*>(data);
+        if (!atomic)
+            return atomic;
+        ++audit->atomics;
+
+        RpGeometry* geometry = atomic->geometry;
+        RpSkin* skin = geometry ? RpSkinGeometryGetSkin(geometry) : nullptr;
+        if (!skin)
+        {
+            ++audit->staticGeometry;
+            FLog("[VoltsModels] atomic %p has no skin, static geometry", atomic);
+            return atomic;
+        }
+
+        ++audit->skinned;
+        RpSkinAtomicSetType(atomic, rpSKINTYPEGENERIC);
+        FLog("[VoltsModels] skinned atomic %p skin=%p bones=%d type=%d hierarchy=%p",
+             atomic, static_cast<void*>(skin), RpSkinGetNumBones(skin),
+             static_cast<int>(RpSkinAtomicGetType(atomic)),
+             static_cast<void*>(RpSkinAtomicGetHAnimHierarchy(atomic)));
+        return atomic;
+    }
+
     void NormalizePedClumpOrientation(void* clump, int32_t customId)
     {
         auto forAllAtomics = reinterpret_cast<RpClumpForAllAtomicsFn>(
@@ -831,6 +880,27 @@ namespace
                       "vskin_%d", customId);
 
         NormalizeSkeletonNames(loaded.clump, customId);
+
+        // The base ped carries the engine's clump flags. bHasComplexHierarchy
+        // makes CreateInstance skip wiring the cloned HAnim hierarchy and lets
+        // the clone keep the source atomic's hierarchy pointer, which no
+        // per-ped animation ever updates. A custom ped has one atomic, so the
+        // standard root-hierarchy path is the correct one.
+        const uint16_t inheritedFlags = pedInfo->m_nFlags;
+        pedInfo->m_nFlags &= static_cast<uint16_t>(~0x0200u);
+        FLog("[VoltsModels] skin %d model flags 0x%04x (animBlend=%d complexHierarchy=%d) -> 0x%04x",
+             customId, inheritedFlags,
+             (inheritedFlags & 0x0100) ? 1 : 0,
+             (inheritedFlags & 0x0200) ? 1 : 0,
+             pedInfo->m_nFlags);
+
+        SkinPipelineAudit skinAudit;
+        if (auto forAllAtomics = reinterpret_cast<RpClumpForAllAtomicsFn>(
+                g_customModelRwApi.clumpForAllAtomics))
+            forAllAtomics(loaded.clump, AttachSkinPipeline, &skinAudit);
+        FLog("[VoltsModels] skin %d pipeline pass: atomics=%d skinned=%d static=%d",
+             customId, skinAudit.atomics, skinAudit.skinned, skinAudit.staticGeometry);
+
         pedInfo->CClumpModelInfo__SetClump(reinterpret_cast<RpClump*>(loaded.clump));
 
         if (pedInfo->m_pRwClump != reinterpret_cast<RwClump*>(loaded.clump))
@@ -838,6 +908,14 @@ namespace
             FLog("[VoltsModels] GTA did not attach DFF clump for skin %d", customId);
             return false;
         }
+
+        if (RpHAnimHierarchy* hierarchy =
+                GetAnimHierarchyFromClump(reinterpret_cast<RpClump*>(loaded.clump)))
+            FLog("[VoltsModels] skin %d hierarchy=%p nodes=%d flags=0x%x",
+                 customId, static_cast<void*>(hierarchy), hierarchy->numNodes,
+                 hierarchy->flags);
+        else
+            FLog("[VoltsModels] skin %d has no animation hierarchy", customId);
 
         NormalizePedClumpOrientation(loaded.clump, customId);
 

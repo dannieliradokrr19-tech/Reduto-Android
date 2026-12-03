@@ -69,3 +69,6 @@ typedef enum RpSkinType RpSkinType;
 
 RpSkin* RpSkinGeometryGetSkin(RpGeometry* geometry);
 RpHAnimHierarchy* RpSkinAtomicGetHAnimHierarchy(const RpAtomic* atomic);
+RpAtomic* RpSkinAtomicSetType(RpAtomic* atomic, RpSkinType type);
+RpSkinType RpSkinAtomicGetType(const RpAtomic* atomic);
+RwInt32 RpSkinGetNumBones(const RpSkin* skin);

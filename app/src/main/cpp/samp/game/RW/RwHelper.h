@@ -9,6 +9,7 @@ RwObject* GetFirstObject(RwFrame* frame);
 RpAtomic* GetFirstAtomicCallback(RpAtomic* atomic, void* data);
 RpAtomic* GetFirstAtomic(RpClump* clump);
 RpHAnimHierarchy* GetAnimHierarchyFromSkinClump(RpClump* clump);
+RpHAnimHierarchy* GetAnimHierarchyFromClump(RpClump* clump);
 RpAtomic* SkinAtomicGetHAnimHierarchCB(RpAtomic* atomic, void* data);
 RpAtomic* AtomicRemoveAnimFromSkinCB(RpAtomic* atomic, void* data);
 RpClump* RpClumpGetBoundingSphere(RpClump* clump, RwSphere* sphere, bool bUseLTM);
