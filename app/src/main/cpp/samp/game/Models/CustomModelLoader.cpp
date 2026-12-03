@@ -205,16 +205,18 @@ namespace
         // Runtime bind bbox of the source mesh is X=1.83 (head to feet),
         // Y=0.47 (front to back), Z=1.19 (shoulder to shoulder): the body
         // lies along X. Ry(-90) carries X onto the world Z axis and leaves
-        // Y as the front/back axis, so the ped stands with the soles at
-        // z=0 after the auto lift. Flip rx to 180 if the model faces
-        // backwards; the height axis stays vertical either way.
+        // Y as the front/back axis. The rig origin sits at the pelvis and
+        // the game already places a ped's origin about one metre above the
+        // ground, so the mesh must keep its original pelvis offset: lifting
+        // the soles to z=0 makes the ped hover. Flip rx to 180 if the model
+        // faces backwards; the height axis stays vertical either way.
         float rx{0.0f};
         float ry{-90.0f};
         float rz{0.0f};
         float yaw{0.0f};
         float scale{1.0f};
         float lift{0.0f};
-        bool autoLift{true};
+        bool autoLift{false};
         char axis{'z'};
         bool enabled{true};
         bool debug{false};
