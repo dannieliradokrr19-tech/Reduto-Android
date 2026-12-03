@@ -571,6 +571,113 @@ namespace
         return atomicPointer;
     }
 
+    using RwFrameGetNameFn = const char* (*)(RwFrame*);
+    using RwFrameSetNameFn = void (*)(RwFrame*, const char*);
+
+    bool NameEqualsIgnoreCase(const char* left, const char* right)
+    {
+        if (!left || !right)
+            return false;
+        while (*left && *right)
+        {
+            if (tolower(static_cast<unsigned char>(*left)) !=
+                tolower(static_cast<unsigned char>(*right)))
+                return false;
+            ++left;
+            ++right;
+        }
+        return *left == *right;
+    }
+
+    // The DFF was exported with the engine's own bone list but several names
+    // kept a leading space or a truncated suffix. SetClump binds the ped
+    // animation hierarchy by name, so the frames must match the names that
+    // ConvertBoneTag2BoneName returns exactly.
+    const char* CanonicalBoneName(const char* name)
+    {
+        while (name && *name == ' ')
+            ++name;
+        struct Alias { const char* from; const char* to; };
+        static const Alias aliases[] = {
+            {"Root", "Root"},
+            {"Pelvis", "Pelvis"},
+            {"Spine", "Spine"},
+            {"Spine1", "Spine1"},
+            {"Neck", "Neck"},
+            {"Head", "Head"},
+            {"Jaw", "Jaw"},
+            {"L Brow", "L Brow"},
+            {"R Brow", "R Brow"},
+            {"Bip01 L Clavicle", "Bip01 L Clavicle"},
+            {"L UpperArm", "L UpperArm"},
+            {"L ForeArm", "L Forearm"},
+            {"L Hand", "L Hand"},
+            {"L Finger", "L Fingers"},
+            {"L Finger01", "L Finger01"},
+            {"Bip01 R Clavicle", "Bip01 R Clavicle"},
+            {"R UpperArm", "R UpperArm"},
+            {"R ForeArm", "R Forearm"},
+            {"R Hand", "R Hand"},
+            {"R Finger", "R Fingers"},
+            {"R Finger01", "R Finger01"},
+            {"L breast", "L Breast"},
+            {"R breast", "R Breast"},
+            {"Belly", "Belly"},
+            {"L Thigh", "L Thigh"},
+            {"L Calf", "L Calf"},
+            {"L Foot", "L Foot"},
+            {"L Toe0", "L Toe"},
+            {"R Thigh", "R Thigh"},
+            {"R Calf", "R Calf"},
+            {"R Foot", "R Foot"},
+            {"R Toe0", "R Toe"},
+        };
+        for (const Alias& alias : aliases)
+            if (NameEqualsIgnoreCase(name, alias.from))
+                return alias.to;
+        return nullptr;
+    }
+
+    void RenameFrameTree(RwFrame* frame, RwFrameGetNameFn getName,
+                         RwFrameSetNameFn setName, int& renamed)
+    {
+        if (!frame)
+            return;
+        const char* current = getName ? getName(frame) : nullptr;
+        const char* canonical = CanonicalBoneName(current);
+        if (canonical && !NameEqualsIgnoreCase(current, canonical))
+        {
+            setName(frame, canonical);
+            ++renamed;
+            FLog("[VoltsModels] bone rename: '%s' -> '%s'", current, canonical);
+        }
+        for (RwFrame* child = frame->child; child; child = child->next)
+            RenameFrameTree(child, getName, setName, renamed);
+    }
+
+    void NormalizeSkeletonNames(void* clump, int32_t customId)
+    {
+        auto getName = reinterpret_cast<RwFrameGetNameFn>(g_customModelRwApi.frameGetName);
+        auto setName = reinterpret_cast<RwFrameSetNameFn>(g_customModelRwApi.frameSetName);
+        if (!getName || !setName)
+        {
+            FLog("[VoltsModels] frame name API unavailable, skin %d keeps DFF bone names",
+                 customId);
+            return;
+        }
+        auto rwClump = reinterpret_cast<RpClump*>(clump);
+        auto root = reinterpret_cast<RwFrame*>(RpClumpGetFrame(rwClump));
+        if (!root)
+        {
+            FLog("[VoltsModels] skin %d has no frame root for renaming", customId);
+            return;
+        }
+        int renamed = 0;
+        RenameFrameTree(root, getName, setName, renamed);
+        FLog("[VoltsModels] skeleton names normalized for skin %d: %d renamed",
+             customId, renamed);
+    }
+
     void NormalizePedClumpOrientation(void* clump, int32_t customId)
     {
         auto forAllAtomics = reinterpret_cast<RpClumpForAllAtomicsFn>(
@@ -723,6 +830,7 @@ namespace
         std::snprintf(pedInfo->m_modelName, sizeof(pedInfo->m_modelName),
                       "vskin_%d", customId);
 
+        NormalizeSkeletonNames(loaded.clump, customId);
         pedInfo->CClumpModelInfo__SetClump(reinterpret_cast<RpClump*>(loaded.clump));
 
         if (pedInfo->m_pRwClump != reinterpret_cast<RwClump*>(loaded.clump))

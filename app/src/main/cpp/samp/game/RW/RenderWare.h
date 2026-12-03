@@ -68,6 +68,8 @@ struct tCustomModelRwApi
     void* frameUpdateObjects{};
     void* clumpForAllAtomics{};
     void* morphTargetCalcBoundingSphere{};
+    void* frameGetName{};
+    void* frameSetName{};
 };
 
 extern tCustomModelRwApi g_customModelRwApi;

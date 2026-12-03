@@ -172,6 +172,8 @@ void InitRenderWareFunctions()
 	g_customModelRwApi.frameUpdateObjects = resolveModelSymbol("_Z20RwFrameUpdateObjectsP7RwFrame");
 	g_customModelRwApi.clumpForAllAtomics = resolveModelSymbol("_Z20RpClumpForAllAtomicsP7RpClumpPFP8RpAtomicS2_PvES3_");
 	g_customModelRwApi.morphTargetCalcBoundingSphere = resolveModelSymbol("_Z31RpMorphTargetCalcBoundingSpherePK13RpMorphTargetP8RwSphere");
+	g_customModelRwApi.frameGetName = resolveModelSymbol("_Z16GetFrameNodeNameP7RwFrame");
+	g_customModelRwApi.frameSetName = resolveModelSymbol("_Z16SetFrameNodeNameP7RwFramePKc");
 
 	FLog("[VoltsModels] custom RenderWare API %s",
 		IsCustomModelRwApiReady() ? "READY" : "INCOMPLETE");
