@@ -3,6 +3,11 @@ package com.nexion.online;
 import android.os.Bundle;
 import android.util.Log;
 import android.content.Intent;
+import android.graphics.Color;
+import android.net.Uri;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.SurfaceView;
@@ -30,6 +35,7 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
 
     private LoadingScreen mLoadingScreen;
     private boolean mMusicStarted = false;
+    private WebView mVoltsPhoneWebView;
 
 
 
@@ -224,6 +230,73 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
                     Log.e(TAG, "Erro ao voltar para o launcher: " + e.getMessage());
                 }
             }
+        });
+    }
+
+
+    // Celular VOLTS RP em uma camada Android compacta no canto inferior direito.
+    private void showVoltsPhone(final String url) {
+        runOnUiThread(() -> {
+            try {
+                Uri uri = Uri.parse(url);
+                String scheme = uri.getScheme();
+                if (!("https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme))) return;
+                if (mAndroidUI == null) return;
+
+                if (mVoltsPhoneWebView == null) {
+                    mVoltsPhoneWebView = new WebView(SAMP.this);
+                    mVoltsPhoneWebView.setBackgroundColor(Color.TRANSPARENT);
+                    mVoltsPhoneWebView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+                    mVoltsPhoneWebView.setVerticalScrollBarEnabled(false);
+                    mVoltsPhoneWebView.setHorizontalScrollBarEnabled(false);
+                    mVoltsPhoneWebView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+
+                    WebSettings settings = mVoltsPhoneWebView.getSettings();
+                    settings.setJavaScriptEnabled(true);
+                    settings.setDomStorageEnabled(true);
+                    settings.setAllowFileAccess(false);
+                    settings.setAllowContentAccess(false);
+                    settings.setSupportZoom(false);
+                    settings.setBuiltInZoomControls(false);
+                    settings.setDisplayZoomControls(false);
+
+                    mVoltsPhoneWebView.setWebViewClient(new WebViewClient() {
+                        @Override
+                        public void onPageFinished(WebView view, String pageUrl) {
+                            super.onPageFinished(view, pageUrl);
+                            String css = "var s=document.createElement('style');" +
+                                "s.innerHTML='.phone{position:relative!important;left:auto!important;" +
+                                "top:auto!important;right:auto!important;bottom:auto!important;" +
+                                "width:100%!important;height:100%!important;max-height:100%!important;" +
+                                "margin:0!important;transform:none!important;border-radius:24px!important}" +
+                                ".phone .screen{border-radius:21px!important}';" +
+                                "document.head.appendChild(s);";
+                            view.evaluateJavascript("(function(){" + css + "})()", null);
+                        }
+                    });
+
+                    float density = getResources().getDisplayMetrics().density;
+                    int margin = (int) (16 * density);
+                    FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                        (int) (190 * density), (int) (400 * density),
+                        Gravity.RIGHT | Gravity.BOTTOM
+                    );
+                    params.setMargins(0, 0, margin, margin);
+                    mAndroidUI.addView(mVoltsPhoneWebView, params);
+                }
+
+                mVoltsPhoneWebView.setVisibility(View.VISIBLE);
+                mVoltsPhoneWebView.bringToFront();
+                if (!url.equals(mVoltsPhoneWebView.getUrl())) mVoltsPhoneWebView.loadUrl(url);
+            } catch (Exception e) {
+                Log.e(TAG, "Falha ao abrir celular VOLTS RP", e);
+            }
+        });
+    }
+
+    private void hideVoltsPhone() {
+        runOnUiThread(() -> {
+            if (mVoltsPhoneWebView != null) mVoltsPhoneWebView.setVisibility(View.GONE);
         });
     }
 
