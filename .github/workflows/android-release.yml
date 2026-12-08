@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - cef-android-prep
+      - feature/volts-phone-overlay
   workflow_dispatch:
 
 permissions:
