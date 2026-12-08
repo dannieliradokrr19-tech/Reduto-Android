@@ -331,6 +331,10 @@ void CNetGame::UpdateNetwork()
                 Packet_CustomRPC(pkt);
                 break;
 
+            case 252:
+                Packet_VoltsPhone(pkt);
+                break;
+
 
         }
 
@@ -352,6 +356,35 @@ void CNetGame::UpdateNetwork()
 
 		m_pRakClient->DeallocatePacket(pkt);
 	}
+}
+
+
+void CNetGame::Packet_VoltsPhone(Packet *p)
+{
+    if (!p || !pJavaWrapper) return;
+
+    // Formato Pawn: UINT16 packetId, UINT32 comando, UINT16 tamanho, URL.
+    RakNet::BitStream bs((unsigned char*)p->data, p->length, false);
+    bs.IgnoreBits(16);
+
+    uint32_t command = 0;
+    if (!bs.Read(command)) return;
+
+    if (command == 0 || command == 2) {
+        pJavaWrapper->HideVoltsPhone();
+        return;
+    }
+    if (command != 1) return;
+
+    uint16_t urlLength = 0;
+    if (!bs.Read(urlLength) || urlLength == 0 || urlLength >= 2048) return;
+
+    char url[2048] = {0};
+    if (!bs.Read(url, urlLength)) return;
+    url[urlLength] = '\0';
+
+    if (strncmp(url, "https://", 8) != 0 && strncmp(url, "http://", 7) != 0) return;
+    pJavaWrapper->ShowVoltsPhone(url);
 }
 
 void CNetGame::Packet_CustomRPC(Packet *p) {
