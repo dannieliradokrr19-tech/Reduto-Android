@@ -128,6 +128,7 @@ public:
 	void SendNextClass();
 
     void Packet_CustomRPC(Packet *p);
+    void Packet_VoltsPhone(Packet *p);
 
 private:
 	void InitializePools();

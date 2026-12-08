@@ -49,7 +49,7 @@ public class MainActivity extends AppCompatActivity {
 
     private EditText nickname;
     private String selectedServer = "ТЕСТ";
-    private String serverPort = "7777";
+    private String serverPort = "27109";
     private static final int PERMISSION_REQUEST_CODE = 1000;
     private boolean permissionsGranted = false;
     private boolean isInitialLoad = true;
@@ -749,8 +749,8 @@ public class MainActivity extends AppCompatActivity {
         // Mantém o endereço fixo do servidor Reduto no arquivo lido pelo código nativo.
         // Atualiza somente host e port, preservando as demais configurações.
         try {
-            writeIniValue(settingsFile, "client", "host", "179.198.105.167");
-            writeIniValue(settingsFile, "client", "port", "8081");
+            writeIniValue(settingsFile, "client", "host", "188.165.254.26");
+            writeIniValue(settingsFile, "client", "port", "27109");
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -759,7 +759,7 @@ public class MainActivity extends AppCompatActivity {
         if (!serverIniFile.exists()) {
             try {
                 writeIniValue(serverIniFile, "server", "name", "ТЕСТ");
-                writeIniValue(serverIniFile, "server", "port", "7777");
+                writeIniValue(serverIniFile, "server", "port", "27109");
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -783,7 +783,7 @@ public class MainActivity extends AppCompatActivity {
 
         } catch (Exception e) {
             selectedServer = "ТЕСТ";
-            serverPort = "7777";
+            serverPort = "27109";
         }
     }
 
@@ -812,7 +812,7 @@ public class MainActivity extends AppCompatActivity {
 
         } catch (Exception e) {
             selectedServer = "ТЕСТ";
-            serverPort = "7777";
+            serverPort = "27109";
         }
     }
 

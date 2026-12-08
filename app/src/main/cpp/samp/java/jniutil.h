@@ -38,6 +38,8 @@ public:
 
     // Controla a ImageView da logo Android durante a visualização limpa do mapa.
     void SetNexionHudLogoVisible(bool visible);
+    void ShowVoltsPhone(const char* url);
+    void HideVoltsPhone();
 
 
 
@@ -76,6 +78,8 @@ public:
         jmethodID s_showInputLayout;
     jmethodID s_hideInputLayout;
     jmethodID s_setNexionHudLogoVisible;
+    jmethodID s_showVoltsPhone;
+    jmethodID s_hideVoltsPhone;
 	jmethodID s_exitGame;
     jmethodID s_goToLauncher;    jmethodID s_showEditObject;
 	jmethodID s_hideEditObject;
