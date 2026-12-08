@@ -298,7 +298,7 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
     }
 
 
-    private final class VoltsPhoneBridge {
+    public final class VoltsPhoneBridge {
         @JavascriptInterface
         public void emit(String event, String payload) {
             if ("volts:close".equals(event)) {
