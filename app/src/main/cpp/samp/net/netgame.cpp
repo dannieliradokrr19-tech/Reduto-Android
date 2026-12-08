@@ -1,6 +1,9 @@
 #include "../main.h"
 #include "../game/game.h"
 #include <atomic>
+#include <algorithm>
+#include <cctype>
+#include <string>
 #include "netgame.h"
 #include "../cef/CEFBridge.h"
 #include "../gui/gui.h"
