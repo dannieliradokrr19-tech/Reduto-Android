@@ -2,6 +2,7 @@
 #include "../game/game.h"
 #include <atomic>
 #include "netgame.h"
+#include "../cef/CEFBridge.h"
 #include "../gui/gui.h"
 #include "../gui/nexion_minimap.h"
 
@@ -67,6 +68,7 @@ CNetGame::CNetGame(const char* szHostOrIp, int iPort, const char *szPlayerName, 
 	m_iPort = iPort;
 
 	m_pRakClient = RakNetworkFactory::GetRakClientInterface();
+	CefSetRakClient(m_pRakClient);
 	InitializePools();
 
 	GetPlayerPool()->SetLocalPlayerName(szPlayerName);
@@ -113,6 +115,7 @@ CNetGame::~CNetGame()
 	// voice
 	//Network::OnRaknetDisconnect();
 
+	CefSetRakClient(nullptr);
 	m_pRakClient->Disconnect(0);
 	UnregisterRPCs(m_pRakClient);
 	UnregisterScriptRPCs(m_pRakClient);
@@ -244,6 +247,7 @@ void CNetGame::Process()
 
 void CNetGame::UpdateNetwork()
 {
+	CefSetRakClient(m_pRakClient);
 	bool breakStatus = false;
 	Packet *pkt = nullptr;
 	unsigned char packetIdentifier;
@@ -276,6 +280,7 @@ void CNetGame::UpdateNetwork()
 
             case ID_CONNECTION_REQUEST_ACCEPTED:
                 Packet_ConnectionSucceeded(pkt);
+                CefSendLibraryInit();
                 break;
 
             case ID_FAILED_INITIALIZE_ENCRIPTION:
@@ -331,9 +336,41 @@ void CNetGame::UpdateNetwork()
                 Packet_CustomRPC(pkt);
                 break;
 
-            case 252:
-                Packet_VoltsPhone(pkt);
+            case 252: {
+                // CEF e celular VOLTS compartilham o ID 252. O protocolo do
+                // celular usa comandos 0/1/2; o CEF usa RPCs 1..11.
+                // Comando 1 é separado pela URL: páginas do celular continuam
+                // indo para o WebView compacto; as demais URLs vão para o CEF.
+                RakNet::BitStream cefPacket((unsigned char*)pkt->data, pkt->length, false);
+                cefPacket.IgnoreBits(16);
+                uint32_t cefCommand = 0;
+                if (!cefPacket.Read(cefCommand)) break;
+
+                if (cefCommand == 0) {
+                    Packet_VoltsPhone(pkt);
+                } else if (cefCommand == 1) {
+                    uint16_t urlLength = 0;
+                    char url[2048] = {0};
+                    if (cefPacket.Read(urlLength) && urlLength > 0 &&
+                        urlLength < sizeof(url) && cefPacket.Read(url, urlLength)) {
+                        std::string target(url, urlLength);
+                        std::transform(target.begin(), target.end(), target.begin(),
+                            [](unsigned char ch) { return (char)std::tolower(ch); });
+                        if (target.find("phone") != std::string::npos ||
+                            target.find("celular") != std::string::npos) {
+                            Packet_VoltsPhone(pkt);
+                        } else {
+                            CefHandlePacket(pkt);
+                        }
+                    }
+                } else if (cefCommand == 2) {
+                    Packet_VoltsPhone(pkt);
+                    CefHandlePacket(pkt);
+                } else {
+                    CefHandlePacket(pkt);
+                }
                 break;
+            }
 
 
         }
