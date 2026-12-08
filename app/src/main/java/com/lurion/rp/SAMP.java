@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.webkit.WebSettings;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.view.Gravity;
@@ -259,12 +260,14 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
                     settings.setSupportZoom(false);
                     settings.setBuiltInZoomControls(false);
                     settings.setDisplayZoomControls(false);
+                    mVoltsPhoneWebView.addJavascriptInterface(new VoltsPhoneBridge(), "AndroidVoltsBridge");
 
                     mVoltsPhoneWebView.setWebViewClient(new WebViewClient() {
                         @Override
                         public void onPageFinished(WebView view, String pageUrl) {
                             super.onPageFinished(view, pageUrl);
-                            String css = "var s=document.createElement('style');" +
+                            String css = "window.cef=window.cef||{emit:function(n,p){try{AndroidVoltsBridge.emit(String(n),JSON.stringify(p||{}));}catch(e){}},on:function(){}};" +
+                                "var s=document.createElement('style');" +
                                 "s.innerHTML='.phone{position:relative!important;left:auto!important;" +
                                 "top:auto!important;right:auto!important;bottom:auto!important;" +
                                 "width:100%!important;height:100%!important;max-height:100%!important;" +
@@ -292,6 +295,16 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
                 Log.e(TAG, "Falha ao abrir celular VOLTS RP", e);
             }
         });
+    }
+
+
+    private final class VoltsPhoneBridge {
+        @JavascriptInterface
+        public void emit(String event, String payload) {
+            if ("volts:close".equals(event)) {
+                hideVoltsPhone();
+            }
+        }
     }
 
     private void hideVoltsPhone() {
