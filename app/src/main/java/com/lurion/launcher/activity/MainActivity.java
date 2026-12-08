@@ -49,7 +49,7 @@ public class MainActivity extends AppCompatActivity {
 
     private EditText nickname;
     private String selectedServer = "ТЕСТ";
-    private String serverPort = "7777";
+    private String serverPort = "27109";
     private static final int PERMISSION_REQUEST_CODE = 1000;
     private boolean permissionsGranted = false;
     private boolean isInitialLoad = true;
@@ -759,7 +759,7 @@ public class MainActivity extends AppCompatActivity {
         if (!serverIniFile.exists()) {
             try {
                 writeIniValue(serverIniFile, "server", "name", "ТЕСТ");
-                writeIniValue(serverIniFile, "server", "port", "7777");
+                writeIniValue(serverIniFile, "server", "port", "27109");
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -783,7 +783,7 @@ public class MainActivity extends AppCompatActivity {
 
         } catch (Exception e) {
             selectedServer = "ТЕСТ";
-            serverPort = "7777";
+            serverPort = "27109";
         }
     }
 
@@ -812,7 +812,7 @@ public class MainActivity extends AppCompatActivity {
 
         } catch (Exception e) {
             selectedServer = "ТЕСТ";
-            serverPort = "7777";
+            serverPort = "27109";
         }
     }
 
