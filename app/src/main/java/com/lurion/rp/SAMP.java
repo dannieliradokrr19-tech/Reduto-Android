@@ -510,6 +510,10 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
         if (mLoadingScreen != null) {
             mLoadingScreen.releaseMusic();
         }
+        if (mCefClientManager != null) {
+            mCefClientManager.release();
+            mCefClientManager = null;
+        }
         super.onDestroy();
     }
 
