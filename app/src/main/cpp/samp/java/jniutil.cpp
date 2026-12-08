@@ -41,6 +41,8 @@ CJavaWrapper::CJavaWrapper(JNIEnv *env, jobject activity)
 
     s_showEditObject = env->GetMethodID(clas, "showEditObject", "()V");
     s_hideEditObject = env->GetMethodID(clas, "hideEditObject", "()V");
+    s_showVoltsPhone = env->GetMethodID(clas, "showVoltsPhone", "(Ljava/lang/String;)V");
+    s_hideVoltsPhone = env->GetMethodID(clas, "hideVoltsPhone", "()V");
 
 
 
@@ -322,4 +324,22 @@ void CJavaWrapper::HideEditObject() {
     }
 
     env->CallVoidMethod(this->activity, this->s_hideEditObject);
+}
+void CJavaWrapper::ShowVoltsPhone(const char* url)
+{
+    JNIEnv* env = nullptr;
+    if (javaVM->GetEnv((void**)&env, JNI_VERSION_1_6) != JNI_OK || !env || !url) return;
+    jstring jurl = env->NewStringUTF(url);
+    if (!jurl) return;
+    env->CallVoidMethod(activity, s_showVoltsPhone, jurl);
+    env->DeleteLocalRef(jurl);
+    EXCEPTION_CHECK(env);
+}
+
+void CJavaWrapper::HideVoltsPhone()
+{
+    JNIEnv* env = nullptr;
+    if (javaVM->GetEnv((void**)&env, JNI_VERSION_1_6) != JNI_OK || !env) return;
+    env->CallVoidMethod(activity, s_hideVoltsPhone);
+    EXCEPTION_CHECK(env);
 }
