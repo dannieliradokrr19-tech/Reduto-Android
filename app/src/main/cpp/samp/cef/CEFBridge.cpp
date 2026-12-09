@@ -1,4 +1,5 @@
 #include "CEFBridge.h"
+#include "../gui/gui.h"
 #include "../vendor/raknet/RakClientInterface.h"
 #include <jni.h>
 #include <string>
@@ -6,6 +7,8 @@
 #include <cstring>
 #include <android/log.h>
 
+
+extern UI* pUI;
 
 #define CEF_LOG(...) __android_log_print(ANDROID_LOG_INFO, "VoltsCEF", __VA_ARGS__)
 
@@ -113,10 +116,15 @@ void CefHandlePacket(Packet* packet) {
         bool focused = false;
         if (!bits.Read(focused)) return;
         callJava([&](JNIEnv* e){ if(g_focus)e->CallStaticVoidMethod(g_manager,g_focus,(jboolean)focused); });
-    } else if (rpc == 7) {
+    } else if (rpc == 7 || rpc == 11) {
         unsigned short nn=0,dn=0; std::string name,data;
         if(!readU16(p,end,nn)||!readString(p,end,nn,name)||!readU16(p,end,dn)||!readString(p,end,dn,data)) return;
-        callJava([&](JNIEnv* e){ jstring jn=e->NewStringUTF(name.c_str()), jd=e->NewStringUTF(data.c_str()); if(g_event)e->CallStaticVoidMethod(g_manager,g_event,jn,jd); e->DeleteLocalRef(jn);e->DeleteLocalRef(jd); });
+        if (rpc == 11) {
+            if (name == "volts:wheelOptions" && pUI && pUI->buttonpanel())
+                pUI->buttonpanel()->setWheelOptions(data);
+        } else {
+            callJava([&](JNIEnv* e){ jstring jn=e->NewStringUTF(name.c_str()), jd=e->NewStringUTF(data.c_str()); if(g_event)e->CallStaticVoidMethod(g_manager,g_event,jn,jd); e->DeleteLocalRef(jn);e->DeleteLocalRef(jd); });
+        }
     }
 }
 
