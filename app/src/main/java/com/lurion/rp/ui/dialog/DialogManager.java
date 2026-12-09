@@ -151,6 +151,7 @@ public class DialogManager {
         this.mMainLayout.setLayoutParams(layoutParams2);
 
         loadDialog();
+        fitDialogTextToScreen();
         Util.ShowLayout(this.mMainLayout, true);
     }
 
@@ -170,6 +171,28 @@ public class DialogManager {
 
         isShow = false;
         Util.HideLayout(this.mMainLayout, true);
+    }
+
+    /**
+     * Keeps long login text inside the usable landscape height.
+     * The text area remains scrollable while the action buttons stay visible.
+     */
+    private void fitDialogTextToScreen() {
+        this.mDialogTextLayout.post(new Runnable() {
+            @Override
+            public void run() {
+                int screenHeight = DialogManager.this.activity.getResources()
+                        .getDisplayMetrics().heightPixels;
+                int maxTextHeight = Math.max(160, (int) (screenHeight * 0.46f));
+                if (DialogManager.this.mDialogTextLayout.getHeight() > maxTextHeight) {
+                    ConstraintLayout.LayoutParams params =
+                            (ConstraintLayout.LayoutParams) DialogManager.this.mDialogTextLayout.getLayoutParams();
+                    params.height = maxTextHeight;
+                    DialogManager.this.mDialogTextLayout.setLayoutParams(params);
+                    DialogManager.this.mDialogTextLayout.requestLayout();
+                }
+            }
+        });
     }
 
     public void onHeightChanged(int i) {
