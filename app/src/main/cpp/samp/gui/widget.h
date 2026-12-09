@@ -58,27 +58,27 @@ public:
 	bool active() { return m_active; }
 
 	/* touch */
-	bool contains(const ImVec2& pos) const;
+	virtual bool contains(const ImVec2& pos) const;
 	virtual void touchEvent(const ImVec2& pos, TouchType type);
 
 	/* draw/perform */
 	virtual void draw(ImGuiRenderer* renderer);
 	virtual void performLayout();
 
-	/* нажатие на виджет */
+	/* Г­Г Г¦Г ГІГЁГҐ Г­Г  ГўГЁГ¤Г¦ГҐГІ */
 	virtual void touchPushEvent() {}
-	/* изменение позиции курсора (при условии что он был нажат) */
+	/* ГЁГ§Г¬ГҐГ­ГҐГ­ГЁГҐ ГЇГ®Г§ГЁГ¶ГЁГЁ ГЄГіГ°Г±Г®Г°Г  (ГЇГ°ГЁ ГіГ±Г«Г®ГўГЁГЁ Г·ГІГ® Г®Г­ ГЎГ»Г« Г­Г Г¦Г ГІ) */
 	virtual void touchMoveEvent(const ImVec2& delta) {}
-	/* отжатие виджета (при условии что он был нажат) */
+	/* Г®ГІГ¦Г ГІГЁГҐ ГўГЁГ¤Г¦ГҐГІГ  (ГЇГ°ГЁ ГіГ±Г«Г®ГўГЁГЁ Г·ГІГ® Г®Г­ ГЎГ»Г« Г­Г Г¦Г ГІ) */
 	virtual void touchPopEvent() {}
 
-	/* виджет становится активным */
+	/* ГўГЁГ¤Г¦ГҐГІ Г±ГІГ Г­Г®ГўГЁГІГ±Гї Г ГЄГІГЁГўГ­Г»Г¬ */
 	virtual void activateEvent(bool active) {}
-	/* фокус на виджете */
+	/* ГґГ®ГЄГіГ± Г­Г  ГўГЁГ¤Г¦ГҐГІГҐ */
 	virtual void focuseEvent(bool event) {}
-	/* введен текст */
+	/* ГўГўГҐГ¤ГҐГ­ ГІГҐГЄГ±ГІ */
 	virtual void keyboardEvent(const std::string& input) {}
-	/* ввод отменен или клавиатура закрыта без отправки */
+	/* ГўГўГ®Г¤ Г®ГІГ¬ГҐГ­ГҐГ­ ГЁГ«ГЁ ГЄГ«Г ГўГЁГ ГІГіГ°Г  Г§Г ГЄГ°Г»ГІГ  ГЎГҐГ§ Г®ГІГЇГ°Г ГўГЄГЁ */
 	virtual void keyboardCancelEvent() {}
 
 protected:
