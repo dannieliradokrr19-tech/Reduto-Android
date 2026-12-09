@@ -21,6 +21,7 @@ class Content : public Widget
 public:
 	Content();
 	virtual void performLayout() override;
+	virtual bool contains(const ImVec2& pos) const override;
 
 	void setActive(DialogStyle style, const std::string& data);
 
