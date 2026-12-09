@@ -1,0 +1,145 @@
+package com.samp.cef;
+
+import android.app.Activity;
+import android.graphics.Color;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.util.Log;
+import org.json.JSONObject;
+import android.content.SharedPreferences;
+import java.security.SecureRandom;
+
+/** Single-browser Android WebView bridge compatible with SA-MP Mobile CEF protocol v1. */
+public final class CefClientManager {
+    private static final String TAG = "VoltsCEF";
+    private static volatile CefClientManager instance;
+    private final Activity activity;
+    private FrameLayout overlay;
+    private WebView browser;
+    private boolean focused;
+    private String getOrCreateDeviceToken() {
+    SharedPreferences prefs = activity.getSharedPreferences(
+        "volts_device",
+        Activity.MODE_PRIVATE
+    );
+
+    String token = prefs.getString("device_token", null);
+
+    if (token != null && token.matches("[0-9a-fA-F]{64}")) {
+        return token;
+    }
+
+    byte[] bytes = new byte[32];
+    new SecureRandom().nextBytes(bytes);
+
+    StringBuilder builder = new StringBuilder(64);
+
+    for (byte b : bytes) {
+        builder.append(String.format("%02x", b & 0xff));
+    }
+
+    token = builder.toString();
+
+    prefs.edit().putString("device_token", token).apply();
+
+    Log.i(TAG, "Identificador do dispositivo criado.");
+
+    return token;
+    }
+
+    static { try { System.loadLibrary("samp"); } catch (UnsatisfiedLinkError e) { Log.e(TAG,"samp native library not loaded",e); } }
+    public CefClientManager(Activity activity) { this.activity=activity; instance=this; }
+    public void attach() {
+        activity.runOnUiThread(() -> {
+            if (overlay != null) return;
+            View decor=activity.getWindow().getDecorView();
+            if (!(decor instanceof ViewGroup)) { Log.e(TAG,"Window decor is not a ViewGroup"); return; }
+            overlay=new FrameLayout(activity); overlay.setBackgroundColor(Color.TRANSPARENT);
+            ((ViewGroup)decor).addView(overlay,new ViewGroup.LayoutParams(-1,-1));
+            overlay.setVisibility(View.GONE);
+        });
+    }
+    private void open(String url, boolean focus) {
+        activity.runOnUiThread(() -> {
+            if(overlay==null) attach();
+            if(browser==null) {
+                browser=new WebView(activity);
+                browser.setBackgroundColor(Color.TRANSPARENT);
+                WebSettings s=browser.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true);
+                s.setAllowFileAccess(true); s.setMediaPlaybackRequiresUserGesture(false);
+                browser.addJavascriptInterface(new Bridge(),"AndroidCefBridge");
+                browser.setWebChromeClient(new WebChromeClient());
+                browser.setWebViewClient(new WebViewClient(){
+                 @Override
+public void onPageFinished(WebView v, String u) {
+
+    String script =
+        "(function(){" +
+        "window.cef=window.cef||{};" +
+        "window.cef.emit=function(n,d){" +
+        "AndroidCefBridge.sendEvent(String(n),typeof d==='string'?d:JSON.stringify(d||''));" +
+        "};" +
+        "window.cef.on=function(n,f){" +
+        "window.addEventListener(n,function(e){f(e.detail);});" +
+        "};" +
+        "window.Cef=window.Cef||{};" +
+        "window.Cef.registerEventCallback=function(n,callbackName){" +
+        "window.addEventListener(String(n),function(e){" +
+        "var fn=window[String(callbackName)];" +
+        "if(typeof fn==='function')fn(e.detail);" +
+        "});" +
+        "};" +
+        "window.Cef.sendEvent=function(n,d){" +
+        "AndroidCefBridge.sendEvent(String(n),typeof d==='string'?d:JSON.stringify(d==null?'':d));" +
+        "};" +
+        "})();";
+
+    v.evaluateJavascript(script, result -> {
+
+        nativeBrowserInit(true, -1);
+
+        String token = getOrCreateDeviceToken();
+
+        nativeSendEvent("volts:device", token);
+
+        Log.i(TAG, "Identificador enviado ao servidor.");
+    });
+}
+                });
+                overlay.addView(browser,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
+            }
+            browser.loadUrl(url); overlay.setVisibility(View.VISIBLE); setFocusInternal(focus);
+        });
+    }
+    private void setFocusInternal(boolean value) {
+        focused=value;
+        if(browser!=null) { browser.setFocusable(value); browser.setFocusableInTouchMode(value); browser.setClickable(value); }
+    }
+    private void show(){activity.runOnUiThread(()->{if(overlay!=null)overlay.setVisibility(View.VISIBLE);});}
+    private void hide(){activity.runOnUiThread(()->{if(overlay!=null)overlay.setVisibility(View.GONE);});}
+    private void close(){activity.runOnUiThread(()->{if(overlay!=null)overlay.setVisibility(View.GONE);if(browser!=null){overlay.removeView(browser);browser.destroy();browser=null;}});}
+    private void setUrl(String url){activity.runOnUiThread(()->{if(browser!=null)browser.loadUrl(url);});}
+    private void dispatch(String name,String data){activity.runOnUiThread(()->{if(browser!=null){String js="window.dispatchEvent(new CustomEvent("+JSONObject.quote(name)+",{detail:"+JSONObject.quote(data)+"}));";browser.evaluateJavascript(js,null);}});}
+    public void onPause(){hide(); if(browser!=null)browser.onPause();}
+    public void onResume(){if(browser!=null)browser.onResume();}
+    public void release(){close();instance=null;}
+    private final class Bridge {
+        @JavascriptInterface public void sendEvent(String name,String data){nativeSendEvent(name==null?"":name,data==null?"":data);}
+    }
+    public static void staticOpenBrowser(String url,boolean focus){CefClientManager i=instance;if(i!=null)i.open(url,focus);}
+    public static void staticCloseBrowser(){CefClientManager i=instance;if(i!=null)i.close();}
+    public static void staticShowBrowser(){CefClientManager i=instance;if(i!=null)i.show();}
+    public static void staticHideBrowser(){CefClientManager i=instance;if(i!=null)i.hide();}
+    public static void staticSetBrowserUrl(String url){CefClientManager i=instance;if(i!=null)i.setUrl(url);}
+    public static void staticSetBrowserFocus(boolean focus){CefClientManager i=instance;if(i!=null)i.activity.runOnUiThread(()->i.setFocusInternal(focus));}
+    public static void staticDispatchServerEvent(String name,String data){CefClientManager i=instance;if(i!=null)i.dispatch(name,data);}
+    private static native void nativeSendEvent(String name,String data);
+    private static native void nativeBrowserInit(boolean success,int errorCode);
+}
