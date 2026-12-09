@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feature/volts-native-action-wheel
   workflow_dispatch:
 
 permissions:
