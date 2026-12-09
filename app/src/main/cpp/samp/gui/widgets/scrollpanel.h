@@ -11,6 +11,7 @@ public:
 	void setScrollX(float x);
 	void setScrollY(float y);
 
+	virtual bool contains(const ImVec2& pos) const override;
 	virtual void performLayout() override;
 
 	virtual void draw(ImGuiRenderer* renderer) override;
