@@ -153,9 +153,6 @@ public class DialogManager {
         loadDialog();
         fitDialogTextToScreen();
         Util.ShowLayout(this.mMainLayout, true);
-        // CEF phone overlay is attached after this dialog and can sit above it.
-        // Keep the active account/character dialog at the top so its list receives touch gestures.
-        this.mMainLayout.bringToFront();
     }
 
     public void hideWithoutReset() {
@@ -164,8 +161,6 @@ public class DialogManager {
 
     public void showWithOldContent() {
         this.mMainLayout.setVisibility(View.VISIBLE);
-        // Restore dialog touch priority over the full-screen CEF overlay.
-        this.mMainLayout.bringToFront();
     }
 
     public void Hide() {
