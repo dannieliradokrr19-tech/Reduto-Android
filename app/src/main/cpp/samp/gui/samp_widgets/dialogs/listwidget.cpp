@@ -16,13 +16,16 @@ void ListWidget::performLayout()
 	m_itemSize.x = ImMax(m_itemSize.x, this->minSize().x);
 	this->setItemSize(m_itemSize);
 	ListBox::performLayout();
+	// A lista ocupa toda a largura da ГЎrea de conteГєdo, nГЈo sГі a largura dos textos.
+	// Isso faz o gesto vertical comeГ§ar tambГ©m no centro e no lado esquerdo.
+	if (parent()) setWidth(ImMax(width(), parent()->width()));
 }
 
 void ListWidget::assemble(const std::string& data)
 {
 	std::vector < std::vector<Label*> > vRows;
 
-	/* Читаем строки */
+	/* Г—ГЁГІГ ГҐГ¬ Г±ГІГ°Г®ГЄГЁ */
 	std::stringstream ss_data(data);
 	std::string s_row;
 	while (std::getline(ss_data, s_row, '\n'))
@@ -31,7 +34,7 @@ void ListWidget::assemble(const std::string& data)
 
 		std::vector<Label*> vRowItems;
 
-		/* Читаем элементы строк */
+		/* Г—ГЁГІГ ГҐГ¬ ГЅГ«ГҐГ¬ГҐГ­ГІГ» Г±ГІГ°Г®ГЄ */
 		std::stringstream ss_row(s_row);
 		std::string s_item;
 		while (std::getline(ss_row, s_item, '\t'))
@@ -44,7 +47,7 @@ void ListWidget::assemble(const std::string& data)
 		vRows.push_back(vRowItems);
 	}
 
-	/* Рассчитываем оптимальную ширину для каждого столбца */
+	/* ГђГ Г±Г±Г·ГЁГІГ»ГўГ ГҐГ¬ Г®ГЇГІГЁГ¬Г Г«ГјГ­ГіГѕ ГёГЁГ°ГЁГ­Гі Г¤Г«Гї ГЄГ Г¦Г¤Г®ГЈГ® Г±ГІГ®Г«ГЎГ¶Г  */
 	std::vector<float> vColumnsWidth;
 	for (int r_idx = 0; r_idx < vRows.size(); r_idx++)
 	{
