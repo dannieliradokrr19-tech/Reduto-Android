@@ -8,6 +8,13 @@ ScrollPanel::ScrollPanel()
 }
 
 
+bool ScrollPanel::contains(const ImVec2& pos) const
+{
+    // A lista aceita o arraste por toda a largura da faixa vertical visível.
+    const float y = pos.y - absolutePosition().y;
+    return visible() && y >= 0.0f && y < height();
+}
+
 void ScrollPanel::setScrollX(float x)
 {
 	if (children().empty()) return;
