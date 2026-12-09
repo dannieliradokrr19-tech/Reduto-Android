@@ -129,7 +129,6 @@
                 app:layout_constraintBottom_toTopOf="@+id/dialog_buttons"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintHeight_max="632.0px"
-                app:layout_constraintHeight_min="632.0px"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@+id/dialog_caption">
 
@@ -230,6 +229,8 @@
                         android:scrollbarThumbVertical="@drawable/ic_dialog_scrollbar_thumb"
                         android:scrollbarTrackVertical="@drawable/ic_dialog_scrollbar_track"
                         android:scrollbars="vertical"
+                        android:nestedScrollingEnabled="false"
+                        android:overScrollMode="ifContentScrolls"
                         android:verticalScrollbarPosition="right"
                         android:visibility="visible"
                         app:layout_constraintBottom_toBottomOf="parent"
