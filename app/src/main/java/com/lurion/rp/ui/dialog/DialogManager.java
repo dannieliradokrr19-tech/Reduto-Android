@@ -183,13 +183,25 @@ public class DialogManager {
             public void run() {
                 int screenHeight = DialogManager.this.activity.getResources()
                         .getDisplayMetrics().heightPixels;
-                int maxTextHeight = Math.max(160, (int) (screenHeight * 0.46f));
-                if (DialogManager.this.mDialogTextLayout.getHeight() > maxTextHeight) {
-                    ConstraintLayout.LayoutParams params =
+                int maxTextHeight = Math.max(120, (int) (screenHeight * 0.34f));
+                if (DialogManager.this.mDialogTextLayout.getVisibility() == View.VISIBLE) {
+                    ConstraintLayout.LayoutParams textParams =
                             (ConstraintLayout.LayoutParams) DialogManager.this.mDialogTextLayout.getLayoutParams();
-                    params.height = maxTextHeight;
-                    DialogManager.this.mDialogTextLayout.setLayoutParams(params);
-                    DialogManager.this.mDialogTextLayout.requestLayout();
+                    textParams.height = Math.min(
+                            DialogManager.this.mDialogTextLayout.getHeight(), maxTextHeight);
+                    DialogManager.this.mDialogTextLayout.setLayoutParams(textParams);
+                }
+
+                // Character/list dialogs must leave room for the title and action buttons.
+                if (DialogManager.this.mDialogListLayout.getVisibility() == View.VISIBLE) {
+                    int maxListHeight = Math.max(150, (int) (screenHeight * 0.40f));
+                    ConstraintLayout.LayoutParams listParams =
+                            (ConstraintLayout.LayoutParams) DialogManager.this.mDialogListLayout.getLayoutParams();
+                    listParams.height = maxListHeight;
+                    DialogManager.this.mDialogListLayout.setLayoutParams(listParams);
+                    DialogManager.this.mDialogListRecycler.setNestedScrollingEnabled(false);
+                    DialogManager.this.mDialogListRecycler.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+                    DialogManager.this.mDialogListRecycler.requestLayout();
                 }
             }
         });
