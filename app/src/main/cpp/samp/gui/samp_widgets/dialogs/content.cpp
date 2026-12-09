@@ -1,5 +1,12 @@
 #include "../../gui.h"
 
+bool Content::contains(const ImVec2& pos) const
+{
+    // A faixa vertical define a área de rolagem; o gesto não depende do X.
+    const float y = pos.y - absolutePosition().y;
+    return visible() && y >= 0.0f && y < height();
+}
+
 Content::Content()
 {
     m_activeWidgetStyle = DialogStyle::NONE;
