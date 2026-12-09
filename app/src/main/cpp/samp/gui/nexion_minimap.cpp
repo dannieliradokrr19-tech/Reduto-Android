@@ -1908,7 +1908,14 @@ namespace NexionMiniMap
         const float mapHeight = mapWidth;
         const ImVec2 closeStart(58.0f * scale, g_lastDisplaySize.y - 88.0f * scale);
         const ImVec2 closeEnd(closeStart.x + 158.0f * scale, closeStart.y + 56.0f * scale);
-        const bool insideClose = touch.x >= closeStart.x && touch.x <= closeEnd.x && touch.y >= closeStart.y && touch.y <= closeEnd.y;
+        // A área visual do botão é pequena em celulares. A hitbox inclui uma
+        // margem generosa ao redor dele para compensar diferenças de escala/toque.
+        const ImVec2 closeHitStart(std::max(0.0f, closeStart.x - 36.0f * scale),
+                                   std::max(0.0f, closeStart.y - 24.0f * scale));
+        const ImVec2 closeHitEnd(std::min(g_lastDisplaySize.x, closeEnd.x + 48.0f * scale),
+                                 std::min(g_lastDisplaySize.y, closeEnd.y + 28.0f * scale));
+        const bool insideClose = touch.x >= closeHitStart.x && touch.x <= closeHitEnd.x &&
+                                 touch.y >= closeHitStart.y && touch.y <= closeHitEnd.y;
 
         if (type == 1)
         {
