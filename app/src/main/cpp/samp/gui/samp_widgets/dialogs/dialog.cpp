@@ -131,13 +131,27 @@ void Dialog::draw(ImGuiRenderer* renderer)
 
 void Dialog::touchEvent(const ImVec2& pos, TouchType type)
 {
-	if (m_buttonPanel->contains(pos))
+	// Escolhe o destino no primeiro toque e mantém a captura durante todo o gesto.
+	// Antes, a troca de região no meio do arraste interrompia a rolagem.
+	if (type == TouchType::push)
 	{
-		m_buttonPanel->touchEvent(pos, type);
-		return;
+		if (m_buttonPanel->contains(pos))
+			m_touchTarget = 2;
+		else if (m_content->contains(pos))
+			m_touchTarget = 1;
+		else
+			m_touchTarget = 0;
 	}
 
-	Widget::touchEvent(pos, type);
+	if (m_touchTarget == 2)
+		m_buttonPanel->touchEvent(pos, type);
+	else if (m_touchTarget == 1)
+		m_content->touchEvent(pos, type);
+	else
+		Widget::touchEvent(pos, type);
+
+	if (type == TouchType::pop)
+		m_touchTarget = 0;
 }
 
 /* DialogTitle */
