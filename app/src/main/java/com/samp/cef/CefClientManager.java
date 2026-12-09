@@ -168,6 +168,8 @@ public void onPageFinished(WebView v, String u) {
     public void release(){close();instance=null;}
     private final class Bridge {
         @JavascriptInterface public void sendEvent(String name,String data){nativeSendEvent(name==null?"":name,data==null?"":data);}
+        // Close the phone WebView locally, without waiting for a game/server event.
+        @JavascriptInterface public void hidePhone(){ staticHideBrowser(); }
     }
     public static void staticOpenBrowser(String url,boolean focus){CefClientManager i=instance;if(i!=null)i.open(url,focus);}
     public static void staticCloseBrowser(){CefClientManager i=instance;if(i!=null)i.close();}
