@@ -161,7 +161,7 @@ public void onPageFinished(WebView v, String u) {
     private void show(){activity.runOnUiThread(()->{if(overlay!=null)overlay.setVisibility(View.VISIBLE);});}
     private void hide(){activity.runOnUiThread(()->{if(overlay!=null)overlay.setVisibility(View.GONE);});}
     private void close(){activity.runOnUiThread(()->{if(overlay!=null)overlay.setVisibility(View.GONE);if(browser!=null){overlay.removeView(browser);browser.destroy();browser=null;}});}
-    private void setUrl(String url){activity.runOnUiThread(()->{if(browser!=null)browser.loadUrl(url);});}
+    private void setUrl(String url){activity.runOnUiThread(()->{\n        // RPC de troca de página também precisa atualizar o filtro de toque.\n        // O painel da staff pode ser aberto por essa rota depois do celular.\n        phoneOnlyTouch = url != null && url.toLowerCase().contains("celular.html");\n        if(browser!=null)browser.loadUrl(url);\n    });}
     private void dispatch(String name,String data){activity.runOnUiThread(()->{if(browser!=null){String js="window.dispatchEvent(new CustomEvent("+JSONObject.quote(name)+",{detail:"+JSONObject.quote(data)+"}));";browser.evaluateJavascript(js,null);}});}
     public void onPause(){hide(); if(browser!=null)browser.onPause();}
     public void onResume(){if(browser!=null)browser.onResume();}
