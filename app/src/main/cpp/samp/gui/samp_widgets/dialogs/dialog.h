@@ -74,4 +74,5 @@ private:
 	DialogButtonPanel* m_buttonPanel;
 
 	int16_t m_dialogID;
+	int m_touchTarget = 0; // 1 = conteúdo/rolagem, 2 = botões;
 };
