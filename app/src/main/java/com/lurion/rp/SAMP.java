@@ -255,6 +255,8 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
                     mVoltsPhoneWebView.setOverScrollMode(View.OVER_SCROLL_NEVER);
 
                     WebSettings settings = mVoltsPhoneWebView.getSettings();
+                    settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
+                    mVoltsPhoneWebView.clearCache(true);
                     settings.setJavaScriptEnabled(true);
                     settings.setDomStorageEnabled(true);
                     settings.setAllowFileAccess(false);
@@ -274,7 +276,10 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
                                 "top:auto!important;right:auto!important;bottom:auto!important;" +
                                 "width:100%!important;height:100%!important;max-height:100%!important;" +
                                 "margin:0!important;transform:none!important;border-radius:24px!important}" +
-                                ".phone .screen{border-radius:21px!important}';" +
+                                ".phone .screen{border-radius:21px!important}" +
+                                ".header,.header .greeting,.header .avatar{display:none!important;visibility:hidden!important;height:0!important}" +
+                                ".home{top:39px!important;inset:39px 5px 37px!important;margin:0!important}" +
+                                ".apps{align-content:start!important;gap:10px 2px!important}';" +
                                 "document.head.appendChild(s);";
                             view.evaluateJavascript("(function(){" + css + "})()", null);
                         }
@@ -292,7 +297,14 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
 
                 mVoltsPhoneWebView.setVisibility(View.VISIBLE);
                 mVoltsPhoneWebView.bringToFront();
-                if (!url.equals(mVoltsPhoneWebView.getUrl())) mVoltsPhoneWebView.loadUrl(url);
+                Uri freshUri = Uri.parse(url).buildUpon()
+                    .appendQueryParameter("volts_phone_version", "20261209_2")
+                    .build();
+                String freshUrl = freshUri.toString();
+                if (!freshUrl.equals(mVoltsPhoneWebView.getUrl())) {
+                    mVoltsPhoneWebView.clearCache(true);
+                    mVoltsPhoneWebView.loadUrl(freshUrl);
+                }
             } catch (Exception e) {
                 Log.e(TAG, "Falha ao abrir celular VOLTS RP", e);
             }
