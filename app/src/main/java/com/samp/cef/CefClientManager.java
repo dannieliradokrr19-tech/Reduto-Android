@@ -5,6 +5,7 @@ import android.graphics.Color;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.MotionEvent;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -22,6 +23,31 @@ public final class CefClientManager {
     private static volatile CefClientManager instance;
     private final Activity activity;
     private FrameLayout overlay;
+
+    // The CEF page is full-screen, but only the phone at the lower-right
+    // should receive touch input. Let the game receive all other touches.
+    private final class PhoneTouchOverlay extends FrameLayout {
+        private boolean phoneGesture;
+
+        PhoneTouchOverlay(Activity context) { super(context); }
+
+        @Override
+        public boolean dispatchTouchEvent(MotionEvent event) {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                phoneGesture = event.getX() >= getWidth() * 0.76f
+                    && event.getY() >= getHeight() * 0.20f;
+            }
+
+            if (!phoneGesture) return false;
+
+            boolean handled = super.dispatchTouchEvent(event);
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                phoneGesture = false;
+            }
+            return handled;
+        }
+    }
     private WebView browser;
     private boolean focused;
     private String getOrCreateDeviceToken() {
@@ -61,7 +87,7 @@ public final class CefClientManager {
             if (overlay != null) return;
             View decor=activity.getWindow().getDecorView();
             if (!(decor instanceof ViewGroup)) { Log.e(TAG,"Window decor is not a ViewGroup"); return; }
-            overlay=new FrameLayout(activity); overlay.setBackgroundColor(Color.TRANSPARENT);
+            overlay=new PhoneTouchOverlay(activity); overlay.setBackgroundColor(Color.TRANSPARENT);
             ((ViewGroup)decor).addView(overlay,new ViewGroup.LayoutParams(-1,-1));
             overlay.setVisibility(View.GONE);
         });
