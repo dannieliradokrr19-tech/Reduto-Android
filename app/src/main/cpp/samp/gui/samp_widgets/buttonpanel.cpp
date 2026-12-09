@@ -239,7 +239,7 @@ void ButtonPanel::setWheelOptions(const std::string& options)
     m_wheelOptions.clear();
 
     size_t start = 0;
-    while (start < options.size() && m_wheelOptions.size() < 5)
+    while (start < options.size() && m_wheelOptions.size() < 6)
     {
         size_t end = options.find('|', start);
         if (end == std::string::npos) end = options.size();
@@ -248,11 +248,13 @@ void ButtonPanel::setWheelOptions(const std::string& options)
         WheelOption option;
         option.id = id;
 
-        if (id == "staff")       { option.title = "STAFF";       option.glyph = "S"; }
-        else if (id == "inventory") { option.title = "MOCHILA";  option.glyph = "M"; }
-        else if (id == "emotes") { option.title = "DANCAS";      option.glyph = "E"; }
-        else if (id == "faction") { option.title = "FAC / ORG";  option.glyph = "F"; }
-        else if (id == "phone")  { option.title = "CELULAR";     option.glyph = "C"; }
+        if (id == "staff")          { option.title = "STAFF";     option.glyph = "S"; }
+        else if (id == "store")     { option.title = "LOJA";      option.glyph = "$"; }
+        else if (id == "profile")   { option.title = "PERFIL";    option.glyph = "P"; }
+        else if (id == "inventory") { option.title = "MOCHILA";   option.glyph = "M"; }
+        else if (id == "emotes")    { option.title = "DANCAS";    option.glyph = "E"; }
+        else if (id == "faction")   { option.title = "FAC / ORG"; option.glyph = "F"; }
+        else if (id == "phone")     { option.title = "CELULAR";   option.glyph = "C"; }
         else { start = end + 1; continue; }
 
         m_wheelOptions.push_back(option);
@@ -266,9 +268,9 @@ int ButtonPanel::optionAt(const ImVec2& point) const
 
     const ImVec2 screen = ImGui::GetIO().DisplaySize;
     const ImVec2 center(screen.x * 0.5f, screen.y * 0.5f);
-    const float scale = std::min(screen.x / 1920.0f, screen.y / 1080.0f);
-    const float radius = 178.0f * scale;
-    const float hitRadius = 66.0f * scale;
+    const float scale = std::max(0.66f, std::min(screen.x / 1920.0f, screen.y / 1080.0f));
+    const float radius = 190.0f * scale;
+    const float hitRadius = 78.0f * scale;
     const float pi = 3.14159265358979f;
 
     int best = -1;
@@ -335,24 +337,37 @@ void ButtonPanel::drawActionWheel(ImGuiRenderer*)
 {
     ImDrawList* draw = ImGui::GetBackgroundDrawList();
     const ImVec2 screen = ImGui::GetIO().DisplaySize;
-    const float scale = std::min(screen.x / 1920.0f, screen.y / 1080.0f);
+    const float scale = std::max(0.66f, std::min(screen.x / 1920.0f, screen.y / 1080.0f));
     const ImVec2 center(screen.x * 0.5f, screen.y * 0.5f);
-    const float radius = 178.0f * scale;
-    const float tileRadius = 54.0f * scale;
+    const float radius = 190.0f * scale;
+    const float tileRadius = 68.0f * scale;
+    const float glyphFontSize = std::max(18.0f, 22.0f * scale);
+    const float titleFontSize = std::max(13.0f, 16.0f * scale);
     const float pi = 3.14159265358979f;
+    ImFont* font = ImGui::GetFont();
 
     draw->AddRectFilled(ImVec2(0, 0), screen, IM_COL32(5, 7, 12, 174));
-    draw->AddCircleFilled(center, 104.0f * scale, IM_COL32(17, 20, 29, 245), 64);
-    draw->AddCircle(center, 106.0f * scale, IM_COL32(190, 35, 48, 220), 64, 2.0f * scale);
-    draw->AddText(ImVec2(center.x - 39.0f * scale, center.y - 14.0f * scale),
-                  IM_COL32(245, 245, 248, 255), "VOLTS RP");
-    draw->AddText(ImVec2(center.x - 40.0f * scale, center.y + 12.0f * scale),
-                  IM_COL32(180, 185, 198, 255), "ACOES");
+    draw->AddCircleFilled(center, 92.0f * scale, IM_COL32(17, 20, 29, 248), 64);
+    draw->AddCircle(center, 94.0f * scale, IM_COL32(190, 35, 48, 235), 64, 2.5f * scale);
+
+    const char* brand = "VOLTS RP";
+    const ImVec2 brandSize = ImGui::CalcTextSize(brand, nullptr, false, 18.0f * scale);
+    draw->AddText(font, 18.0f * scale,
+                  ImVec2(center.x - brandSize.x * 0.5f, center.y - 22.0f * scale),
+                  IM_COL32(245, 245, 248, 255), brand);
+    const char* subtitle = "ACOES";
+    const ImVec2 subtitleSize = ImGui::CalcTextSize(subtitle, nullptr, false, 15.0f * scale);
+    draw->AddText(font, 15.0f * scale,
+                  ImVec2(center.x - subtitleSize.x * 0.5f, center.y + 3.0f * scale),
+                  IM_COL32(190, 195, 207, 255), subtitle);
 
     if (m_wheelOptions.empty())
     {
-        draw->AddText(ImVec2(center.x - 47.0f * scale, center.y + 132.0f * scale),
-                      IM_COL32(245, 245, 245, 255), "CARREGANDO...");
+        const char* loading = "CARREGANDO...";
+        const ImVec2 loadingSize = ImGui::CalcTextSize(loading, nullptr, false, titleFontSize);
+        draw->AddText(font, titleFontSize,
+                      ImVec2(center.x - loadingSize.x * 0.5f, center.y + 27.0f * scale),
+                      IM_COL32(245, 245, 245, 255), loading);
         return;
     }
 
@@ -363,23 +378,20 @@ void ButtonPanel::drawActionWheel(ImGuiRenderer*)
                            center.y + std::sin(angle) * radius);
         const int hovered = optionAt(m_wheelPointer);
         const bool selected = hovered == (int)i;
-        const ImU32 fill = selected ? IM_COL32(170, 27, 43, 250) : IM_COL32(23, 28, 39, 242);
-        const ImU32 border = selected ? IM_COL32(255, 82, 96, 255) : IM_COL32(105, 115, 132, 220);
+        const ImU32 fill = selected ? IM_COL32(170, 27, 43, 252) : IM_COL32(23, 28, 39, 246);
+        const ImU32 border = selected ? IM_COL32(255, 82, 96, 255) : IM_COL32(125, 135, 151, 235);
 
-        draw->AddCircleFilled(point, tileRadius, fill, 48);
-        draw->AddCircle(point, tileRadius, border, 48, 2.0f * scale);
+        draw->AddCircleFilled(point, tileRadius, fill, 56);
+        draw->AddCircle(point, tileRadius, border, 56, 2.5f * scale);
 
-        const ImVec2 glyphSize = ImGui::CalcTextSize(m_wheelOptions[i].glyph.c_str());
-        draw->AddText(ImVec2(point.x - glyphSize.x * 0.5f,
-                             point.y - 18.0f * scale),
+        const ImVec2 glyphSize = ImGui::CalcTextSize(m_wheelOptions[i].glyph.c_str(), nullptr, false, glyphFontSize);
+        draw->AddText(font, glyphFontSize,
+                      ImVec2(point.x - glyphSize.x * 0.5f, point.y - 25.0f * scale),
                       IM_COL32(255, 255, 255, 255), m_wheelOptions[i].glyph.c_str());
 
-        const ImVec2 titleSize = ImGui::CalcTextSize(m_wheelOptions[i].title.c_str());
-        draw->AddText(ImVec2(point.x - titleSize.x * 0.5f,
-                             point.y + 12.0f * scale),
-                      IM_COL32(225, 229, 237, 255), m_wheelOptions[i].title.c_str());
+        const ImVec2 titleSize = ImGui::CalcTextSize(m_wheelOptions[i].title.c_str(), nullptr, false, titleFontSize);
+        draw->AddText(font, titleFontSize,
+                      ImVec2(point.x - titleSize.x * 0.5f, point.y + 10.0f * scale),
+                      IM_COL32(235, 238, 244, 255), m_wheelOptions[i].title.c_str());
     }
-
-    draw->AddText(ImVec2(center.x - 90.0f * scale, center.y + 126.0f * scale),
-                  IM_COL32(175, 181, 193, 255), "TOQUE EM UMA ACAO");
 }
