@@ -138,6 +138,7 @@ private:
     float 		m_fFontSize;
 
 	bool m_bNeedClearMousePos = false;
+    bool m_dialogTouchCaptured = false;
 
     DataStructures::SingleProducerConsumer<BUFFERED_COMMAND_TEXTDRAW> m_BufferedCommandTextdraws;
 };
