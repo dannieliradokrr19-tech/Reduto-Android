@@ -281,9 +281,9 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
                     });
 
                     float density = getResources().getDisplayMetrics().density;
-                    int margin = (int) (16 * density);
+                    int margin = (int) (12 * density);
                     FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-                        (int) (190 * density), (int) (400 * density),
+                        (int) (160 * density), (int) (260 * density),
                         Gravity.RIGHT | Gravity.BOTTOM
                     );
                     params.setMargins(0, 0, margin, margin);
