@@ -23,6 +23,8 @@ public final class CefClientManager {
     private static volatile CefClientManager instance;
     private final Activity activity;
     private FrameLayout overlay;
+    // Login/account pages need full-screen touch; only the phone page is touch-limited.
+    private volatile boolean phoneOnlyTouch;
 
     // The CEF page is full-screen, but only the phone at the lower-right
     // should receive touch input. Let the game receive all other touches.
@@ -34,6 +36,11 @@ public final class CefClientManager {
         @Override
         public boolean dispatchTouchEvent(MotionEvent event) {
             int action = event.getActionMasked();
+            if (!phoneOnlyTouch) {
+                phoneGesture = false;
+                return super.dispatchTouchEvent(event);
+            }
+
             if (action == MotionEvent.ACTION_DOWN) {
                 phoneGesture = event.getX() >= getWidth() * 0.76f
                     && event.getY() >= getHeight() * 0.20f;
@@ -94,6 +101,9 @@ public final class CefClientManager {
     }
     private void open(String url, boolean focus) {
         activity.runOnUiThread(() -> {
+            // The account/character UI is a full-screen CEF page. The restricted
+            // touch area applies only when the browser is showing the phone page.
+            phoneOnlyTouch = url != null && url.toLowerCase().contains("celular.html");
             if(overlay==null) attach();
             if(browser==null) {
                 browser=new WebView(activity);
