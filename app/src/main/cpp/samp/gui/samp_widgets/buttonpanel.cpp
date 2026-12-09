@@ -351,12 +351,12 @@ void ButtonPanel::drawActionWheel(ImGuiRenderer*)
     draw->AddCircle(center, 94.0f * scale, IM_COL32(190, 35, 48, 235), 64, 2.5f * scale);
 
     const char* brand = "VOLTS RP";
-    const ImVec2 brandSize = ImGui::CalcTextSize(brand, nullptr, false, 18.0f * scale);
+    const ImVec2 brandSize = ImGui::CalcTextSize(18.0f * scale, brand);
     draw->AddText(font, 18.0f * scale,
                   ImVec2(center.x - brandSize.x * 0.5f, center.y - 22.0f * scale),
                   IM_COL32(245, 245, 248, 255), brand);
     const char* subtitle = "ACOES";
-    const ImVec2 subtitleSize = ImGui::CalcTextSize(subtitle, nullptr, false, 15.0f * scale);
+    const ImVec2 subtitleSize = ImGui::CalcTextSize(15.0f * scale, subtitle);
     draw->AddText(font, 15.0f * scale,
                   ImVec2(center.x - subtitleSize.x * 0.5f, center.y + 3.0f * scale),
                   IM_COL32(190, 195, 207, 255), subtitle);
@@ -364,7 +364,7 @@ void ButtonPanel::drawActionWheel(ImGuiRenderer*)
     if (m_wheelOptions.empty())
     {
         const char* loading = "CARREGANDO...";
-        const ImVec2 loadingSize = ImGui::CalcTextSize(loading, nullptr, false, titleFontSize);
+        const ImVec2 loadingSize = ImGui::CalcTextSize(titleFontSize, loading);
         draw->AddText(font, titleFontSize,
                       ImVec2(center.x - loadingSize.x * 0.5f, center.y + 27.0f * scale),
                       IM_COL32(245, 245, 245, 255), loading);
@@ -384,12 +384,12 @@ void ButtonPanel::drawActionWheel(ImGuiRenderer*)
         draw->AddCircleFilled(point, tileRadius, fill, 56);
         draw->AddCircle(point, tileRadius, border, 56, 2.5f * scale);
 
-        const ImVec2 glyphSize = ImGui::CalcTextSize(m_wheelOptions[i].glyph.c_str(), nullptr, false, glyphFontSize);
+        const ImVec2 glyphSize = ImGui::CalcTextSize(glyphFontSize, m_wheelOptions[i].glyph.c_str());
         draw->AddText(font, glyphFontSize,
                       ImVec2(point.x - glyphSize.x * 0.5f, point.y - 25.0f * scale),
                       IM_COL32(255, 255, 255, 255), m_wheelOptions[i].glyph.c_str());
 
-        const ImVec2 titleSize = ImGui::CalcTextSize(m_wheelOptions[i].title.c_str(), nullptr, false, titleFontSize);
+        const ImVec2 titleSize = ImGui::CalcTextSize(titleFontSize, m_wheelOptions[i].title.c_str());
         draw->AddText(font, titleFontSize,
                       ImVec2(point.x - titleSize.x * 0.5f, point.y + 10.0f * scale),
                       IM_COL32(235, 238, 244, 255), m_wheelOptions[i].title.c_str());
