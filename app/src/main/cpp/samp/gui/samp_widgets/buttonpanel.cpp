@@ -223,7 +223,9 @@ void ButtonPanel::openActionWheel()
     m_wheelOptions.clear();
     m_wheelPointer = ImVec2(-10000.0f, -10000.0f);
 
-    // O servidor decide quais opcoes o jogador pode visualizar.
+    // Opcoes iniciais para a roda nao ficar vazia enquanto aguarda o servidor.
+    // O servidor pode substituir esta lista pela permissao real via RPC 11.
+    setWheelOptions("staff|inventory|emotes|faction|phone");
     CefSendNativeEvent("volts:wheelRequest", "{}");
 }
 
