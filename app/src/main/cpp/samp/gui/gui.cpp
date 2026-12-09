@@ -1004,9 +1004,16 @@ void UI::touchEvent(const ImVec2& pos, TouchType type)
         return;
     }
 
-    if (m_dialog->visible() && m_dialog->contains(pos))
+    // Captura o gesto iniciado dentro do diálogo até o dedo ser solto.
+    // Assim a rolagem continua mesmo quando o dedo passa para fora da caixa.
+    if (type == TouchType::push)
+        m_dialogTouchCaptured = m_dialog->visible() && m_dialog->contains(pos);
+
+    if (m_dialogTouchCaptured)
     {
         m_dialog->touchEvent(pos, type);
+        if (type == TouchType::pop)
+            m_dialogTouchCaptured = false;
         return;
     }
 
