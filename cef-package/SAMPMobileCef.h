@@ -11,6 +11,8 @@
 #ifndef SAMPMOBILECEF_H
 #define SAMPMOBILECEF_H
 
+// VOLTS CEF integration validation: retain the upstream API header.
+
 #include <jni.h>
 
 #include "../raknet/RakClientInterface.h"
