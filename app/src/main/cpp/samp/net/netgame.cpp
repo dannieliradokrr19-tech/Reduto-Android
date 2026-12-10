@@ -42,12 +42,18 @@ void InstallVehicleEngineLightPatches();
 // 0.3.7
 unsigned char GetPacketID(Packet *p)
 {
-	if (p == 0) return 255;
+	if (p == nullptr || p->data == nullptr || p->length < sizeof(unsigned char))
+		return 255;
 
 	if ((unsigned char)p->data[0] == ID_TIMESTAMP)
+	{
+		const unsigned int timestampHeaderSize = sizeof(unsigned char) + sizeof(unsigned long) + sizeof(unsigned char);
+		if (p->length < timestampHeaderSize)
+			return 255;
 		return (unsigned char)p->data[sizeof(unsigned char) + sizeof(unsigned long)];
-	else
-		return (unsigned char)p->data[0];
+	}
+
+	return (unsigned char)p->data[0];
 }
 
 extern CJavaWrapper *pJavaWrapper;
@@ -71,19 +77,36 @@ CNetGame::CNetGame(const char* szHostOrIp, int iPort, const char *szPlayerName, 
 	strncpy(m_szHostOrIp, szHostOrIp, sizeof(m_szHostOrIp));
 	m_iPort = iPort;
 
+	FLog("[VOLTS CRASH TRACE] CNetGame: requesting RakNet client");
 	m_pRakClient = RakNetworkFactory::GetRakClientInterface();
+	FLog("[VOLTS CRASH TRACE] CNetGame: RakNet client=%p", (void*)m_pRakClient);
 
 #ifdef VOLTS_CEF_AVAILABLE
-    cef::initNetwork(m_pRakClient, VOLTS_CEF_PACKET_ID);
-    FLog("[VOLTS CEF] RakNet bridge initialized on packet %d", VOLTS_CEF_PACKET_ID);
+    FLog("[VOLTS CEF TRACE] before initNetwork, client=%p", (void*)m_pRakClient);
+    if (m_pRakClient != nullptr)
+    {
+        cef::initNetwork(m_pRakClient, VOLTS_CEF_PACKET_ID);
+        FLog("[VOLTS CEF TRACE] initNetwork returned; packet=%d", VOLTS_CEF_PACKET_ID);
+    }
+    else
+    {
+        FLog("[VOLTS CEF ERROR] RakNet client is null; skipping CEF network bridge");
+    }
 #endif
+	FLog("[VOLTS CRASH TRACE] before InitializePools");
 	InitializePools();
+	FLog("[VOLTS CRASH TRACE] InitializePools complete; pools=%p", (void*)m_pPools);
 
+	FLog("[VOLTS CRASH TRACE] before SetLocalPlayerName");
 	GetPlayerPool()->SetLocalPlayerName(szPlayerName);
+	FLog("[VOLTS CRASH TRACE] SetLocalPlayerName complete");
 
+	FLog("[VOLTS CRASH TRACE] before RegisterRPCs");
 	RegisterRPCs(m_pRakClient);
 	RegisterScriptRPCs(m_pRakClient);
+	FLog("[VOLTS CRASH TRACE] RPC registration complete");
 	m_pRakClient->SetPassword(szPass);
+	FLog("[VOLTS CRASH TRACE] password configured");
 
 	memset(m_dwMapIcon, 0, sizeof(m_dwMapIcon));
 
@@ -548,16 +571,26 @@ void CNetGame::ProcessConnecting()
 void gen_auth_key(char buf[260], char* auth_in);
 void CNetGame::Packet_AuthKey(Packet *pkt)
 {
-	uint8_t byteAuthLen;
-	char szAuth[260], szAuthKey[269];
+	uint8_t byteAuthLen = 0;
+	char szAuth[260] = {0}, szAuthKey[269] = {0};
+
+	if (pkt == nullptr || pkt->data == nullptr || pkt->length < 2)
+	{
+		FLog("[VOLTS NET ERROR] Invalid auth-key packet");
+		return;
+	}
 
 	RakNet::BitStream bsAuth((unsigned char*)pkt->data, pkt->length, false);
 
 	if (GetGameState() < GAMESTATE_WAIT_CONNECT || GetGameState() > GAMESTATE_AWAIT_JOIN) return;
 
 	bsAuth.IgnoreBits(8);
-	bsAuth.Read(byteAuthLen);
-	bsAuth.Read(szAuth, byteAuthLen);
+	if (!bsAuth.Read(byteAuthLen) || byteAuthLen >= sizeof(szAuth) ||
+		!bsAuth.Read(szAuth, byteAuthLen))
+	{
+		FLog("[VOLTS NET ERROR] Truncated/invalid auth-key packet (length=%u)", (unsigned int)pkt->length);
+		return;
+	}
 	szAuth[byteAuthLen] = '\0';
 
 	gen_auth_key(szAuthKey, szAuth);
@@ -616,18 +649,36 @@ void CNetGame::Packet_DisconnectionNotification(Packet *pkt)
 // 0.3.7
 void CNetGame::Packet_ConnectionSucceeded(Packet *pkt)
 {
+	FLog("[VOLTS CRASH TRACE] Packet_ConnectionSucceeded entered");
+	if (pkt == nullptr || pkt->data == nullptr)
+	{
+		FLog("[VOLTS NET ERROR] Connection-accepted packet is null");
+		return;
+	}
+
 	RakNet::BitStream bsSuccAuth(pkt->data, pkt->length, true);
-	PLAYERID MyPlayerID;
-	unsigned int uiChallenge;
+	PLAYERID MyPlayerID = 0;
+	unsigned int uiChallenge = 0;
 	int iVersion = 4057;
 	uint8_t byteMod = 1;
+
+	// packetId + binaryAddress + port + playerId + challenge
+	if (pkt->length < 13)
+	{
+		FLog("[VOLTS NET ERROR] Connection-accepted packet too short: %u", (unsigned int)pkt->length);
+		return;
+	}
 
 	bsSuccAuth.IgnoreBits(8);	// packetId
 	bsSuccAuth.IgnoreBits(32);	// binaryAddress
 	bsSuccAuth.IgnoreBits(16);	// port
 
-	bsSuccAuth.Read(MyPlayerID);
-	bsSuccAuth.Read(uiChallenge);
+	if (!bsSuccAuth.Read(MyPlayerID) || !bsSuccAuth.Read(uiChallenge))
+	{
+		FLog("[VOLTS NET ERROR] Failed to decode connection-accepted packet");
+		return;
+	}
+	FLog("[VOLTS CRASH TRACE] connection accepted fields decoded; playerId=%u", (unsigned int)MyPlayerID);
 	uiChallenge ^= iVersion;
 
 	
@@ -656,9 +707,12 @@ void CNetGame::Packet_ConnectionSucceeded(Packet *pkt)
     else
         bsSend.Write(SAMP_VERSION, byteClientVerLen);
 
+	FLog("[VOLTS CRASH TRACE] before voice ClientJoin notification");
 	Network::OnRaknetRpc(RPC_ClientJoin, bsSend);
+	FLog("[VOLTS CRASH TRACE] before RakNet ClientJoin RPC");
 
 	m_pRakClient->RPC(&RPC_ClientJoin, &bsSend, HIGH_PRIORITY, RELIABLE, 0, false, UNASSIGNED_NETWORK_ID, nullptr);
+	FLog("[VOLTS CRASH TRACE] RakNet ClientJoin RPC returned");
 
 	// voice
 	SpeakerList::Hide();
