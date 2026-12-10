@@ -36,6 +36,10 @@
 #include "../../vendor/armhook//patch.h"
 #include "../settings.h"
 
+#ifdef VOLTS_CEF_AVAILABLE
+#include "SAMPMobileCef.h"
+#endif
+
 #include <cstdint>
 #include <time.h>
 
@@ -1846,6 +1850,10 @@ void NvUtilInit_hook()
         *(const char**)addr = sStoragePath;
     }
     g_pszStorage = sStoragePath;
+
+#ifdef VOLTS_CEF_AVAILABLE
+    cef::setGamePath(g_pszStorage);
+#endif
 
     //static char customStoragePath[256] = "/storage/emulated/0/priderussia/";
     //g_pszStorage = customStoragePath;
