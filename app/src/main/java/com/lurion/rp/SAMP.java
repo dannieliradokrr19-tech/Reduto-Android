@@ -13,6 +13,8 @@ import android.widget.FrameLayout;
 
 
 import com.google.firebase.crashlytics.FirebaseCrashlytics;
+import com.akazuki.sampmobilecef.CefClientManager;
+import com.akazuki.sampmobilecef.CefJavaManager;
 import com.nexion.online.ui.CustomKeyboard;
 import com.nexion.online.ui.LoadingScreen;
 import com.nexion.online.ui.dialog.DialogManager;
@@ -24,6 +26,9 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
     private static SAMP instance;
 
     private DialogManager mDialog;
+
+    private CefJavaManager mCefJavaManager;
+    private CefClientManager mCefClientManager;
 
     private CustomKeyboard mKeyboard;
     private HeightProvider mHeightProvider;
@@ -164,6 +169,14 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
+                if (mCefJavaManager != null) {
+                    if (pause) {
+                        mCefJavaManager.hideBrowserView();
+                    } else {
+                        mCefJavaManager.showBrowserView();
+                    }
+                }
+
                 if (pause) {
                     mDialog.hideWithoutReset();
                 }
@@ -288,6 +301,22 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
 
         Log.i(TAG, "**** onCreate");
         super.onCreate(savedInstanceState);
+
+        // CEF overlays the game inside the existing root frame.
+        try {
+            FrameLayout cefRoot = findViewById(R.id.main_fl_root);
+            if (cefRoot != null) {
+                mCefJavaManager = new CefJavaManager(cefRoot, this);
+                mCefClientManager = new CefClientManager(this);
+                mCefJavaManager.setClientManager(mCefClientManager);
+                mCefClientManager.setJavaManager(mCefJavaManager);
+                Log.i(TAG, "VOLTS CEF managers initialized");
+            } else {
+                Log.e(TAG, "VOLTS CEF root FrameLayout not found");
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "VOLTS CEF initialization failed", e);
+        }
 
         //if(!SignatureChecker.isSignatureValid(this, getPackageName()))
         //{
