@@ -22,6 +22,7 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/cef-aar /tmp/cef-native
           unzip -q cef-package/sampmobilecef-1.0.0-release.aar -d /tmp/cef-aar
+          echo '=== CEF integration package diagnostic started ==='
           echo '=== AAR entries ==='
           unzip -l cef-package/sampmobilecef-1.0.0-release.aar
           echo '=== Java classes ==='
