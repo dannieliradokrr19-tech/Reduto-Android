@@ -58,5 +58,6 @@ endif()
 
 # Set compilation flags
 #
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -w -s -g -fvisibility=hidden -pthread -Wall -O3 -fexceptions")
+# Diagnostic build: keep native debug symbols and frame pointers so tombstone PCs can be symbolicated.
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -w -g -fno-omit-frame-pointer -fvisibility=hidden -pthread -Wall -O3 -fexceptions")
 
