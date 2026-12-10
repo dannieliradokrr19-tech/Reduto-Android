@@ -664,7 +664,9 @@ void CNetGame::Packet_ConnectionSucceeded(Packet *pkt)
 	SpeakerList::Hide();
 	MicroIcon::Hide();
 #ifdef VOLTS_CEF_AVAILABLE
-    cef::handleServerConnection();
+    // A inicialização da sessão CEF neste ponto está sendo isolada para evitar
+    // que uma chamada nativa encerre o cliente durante o handshake de conexão.
+    FLog("[VOLTS CEF] handleServerConnection temporariamente desativado para diagnóstico");
 #endif
 }
 // 0.3.7
