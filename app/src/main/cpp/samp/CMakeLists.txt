@@ -41,6 +41,21 @@ include_directories(
 add_library(samp SHARED ${SOURCES})
 target_link_libraries(samp log EGL GLESv3 opus shadowhook::shadowhook ${CMAKE_CURRENT_SOURCE_DIR}/vendor/bass/libs/${ANDROID_ABI}/libbass.so)
 
+# The supplied SAMPMobileCef archive is ARMv7 (32-bit) only.
+if(ANDROID_ABI STREQUAL "armeabi-v7a")
+    set(CEF_PACKAGE_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../../../cef-package")
+    if(NOT EXISTS "${CEF_PACKAGE_DIR}/libSAMPMobileCef.a")
+        message(FATAL_ERROR "Missing cef-package/libSAMPMobileCef.a")
+    endif()
+    add_library(sampmobilecef STATIC IMPORTED)
+    set_target_properties(sampmobilecef PROPERTIES
+        IMPORTED_LOCATION "${CEF_PACKAGE_DIR}/libSAMPMobileCef.a"
+    )
+    target_include_directories(samp PRIVATE "${CEF_PACKAGE_DIR}")
+    target_compile_definitions(samp PRIVATE VOLTS_CEF_AVAILABLE=1)
+    target_link_libraries(samp PRIVATE sampmobilecef)
+endif()
+
 # Set compilation flags
 #
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -w -s -g -fvisibility=hidden -pthread -Wall -O3 -fexceptions")
