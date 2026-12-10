@@ -13,6 +13,11 @@
 #include "../voice_new/Network.h"
 #include "java/jniutil.h"
 
+#ifdef VOLTS_CEF_AVAILABLE
+#include "SAMPMobileCef.h"
+static constexpr unsigned char VOLTS_CEF_PACKET_ID = 252;
+#endif
+
 //#define AUTH_BS "39FB2DEEDB49ACFB8D4EECE6953D2507988CCCF4410"//main
 #define AUTH_BS "E02262CF28BC542486C558D4BE9EFB716592AFAF8B"
 
@@ -67,6 +72,10 @@ CNetGame::CNetGame(const char* szHostOrIp, int iPort, const char *szPlayerName, 
 	m_iPort = iPort;
 
 	m_pRakClient = RakNetworkFactory::GetRakClientInterface();
+
+#ifdef VOLTS_CEF_AVAILABLE
+    cef::initNetwork(m_pRakClient, VOLTS_CEF_PACKET_ID);
+#endif
 	InitializePools();
 
 	GetPlayerPool()->SetLocalPlayerName(szPlayerName);
@@ -327,6 +336,11 @@ void CNetGame::UpdateNetwork()
                 Network::OnRaknetReceive(pkt);
                 break;
             }
+#ifdef VOLTS_CEF_AVAILABLE
+            case VOLTS_CEF_PACKET_ID:
+                cef::handlePacket(pkt);
+                break;
+#endif
             case 251:
                 Packet_CustomRPC(pkt);
                 break;
@@ -648,6 +662,9 @@ void CNetGame::Packet_ConnectionSucceeded(Packet *pkt)
 	// voice
 	SpeakerList::Hide();
 	MicroIcon::Hide();
+#ifdef VOLTS_CEF_AVAILABLE
+    cef::handleServerConnection();
+#endif
 }
 // 0.3.7
 void CNetGame::Packet_FailedInitializeEncription(Packet *pkt)
