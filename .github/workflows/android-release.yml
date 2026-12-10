@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - cef-android-prep
+      - fix/volts-cef-integration
   workflow_dispatch:
 
 permissions:
