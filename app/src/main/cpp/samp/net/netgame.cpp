@@ -75,6 +75,7 @@ CNetGame::CNetGame(const char* szHostOrIp, int iPort, const char *szPlayerName, 
 
 #ifdef VOLTS_CEF_AVAILABLE
     cef::initNetwork(m_pRakClient, VOLTS_CEF_PACKET_ID);
+    FLog("[VOLTS CEF] RakNet bridge initialized on packet %d", VOLTS_CEF_PACKET_ID);
 #endif
 	InitializePools();
 
