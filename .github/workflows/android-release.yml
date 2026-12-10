@@ -6,6 +6,7 @@ on:
       - main
       - cef-android-prep
       - fix/volts-cef-integration
+      - fix/volts-crash-diagnostics
   workflow_dispatch:
 
 permissions:
