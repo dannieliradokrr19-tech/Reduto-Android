@@ -15,7 +15,7 @@
 
 #include <jni.h>
 
-#include "../raknet/RakClientInterface.h"
+#include "vendor/raknet/RakClientInterface.h"
 
 namespace cef
 {
