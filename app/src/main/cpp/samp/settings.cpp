@@ -73,10 +73,10 @@ CSettings::CSettings()
     {
         FLog("Error: can't load %s - using default settings", buff);
         strcpy(m_Settings.szNickName, "__android_123");
-        strcpy(m_Settings.szHost, "179.198.105.167");
+        strcpy(m_Settings.szHost, "179.61.185.227");
         strcpy(m_Settings.szPassword, "");
         strcpy(m_Settings.szVersion, "0.3.7");
-        m_Settings.iPort = 8081;
+        m_Settings.iPort = 7043;
         m_Settings.bAutoAim = false;
         m_Settings.bDebug = true;
         m_Settings.bOnline = true;
@@ -98,13 +98,13 @@ CSettings::CSettings()
     sprintf(buff, "__android_%d%d", rand() % 1000, rand() % 1000);
     length = reader.Get("client", "name", buff).copy(m_Settings.szNickName, 24);
     m_Settings.szNickName[length] = '\0';
-    length = reader.Get("client", "host", "179.198.105.167").copy(m_Settings.szHost, MAX_SETTINGS_STRING);
+    length = reader.Get("client", "host", "179.61.185.227").copy(m_Settings.szHost, MAX_SETTINGS_STRING);
     m_Settings.szHost[length] = '\0';
     length = reader.Get("client", "password", "").copy(m_Settings.szPassword, MAX_SETTINGS_STRING);
     m_Settings.szPassword[length] = '\0';
     length = reader.Get("client", "version", "0.3.7").copy(m_Settings.szVersion, MAX_SETTINGS_STRING);
     m_Settings.szVersion[length] = '\0';
-    m_Settings.iPort = reader.GetInteger("client", "port", 8081);
+    m_Settings.iPort = reader.GetInteger("client", "port", 7043);
     m_Settings.bAutoAim = reader.GetBoolean("client", "autoaim", false);
 
     // debug
