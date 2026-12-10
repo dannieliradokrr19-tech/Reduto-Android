@@ -53,7 +53,7 @@ if(ANDROID_ABI STREQUAL "armeabi-v7a")
     )
     target_include_directories(samp PRIVATE "${CEF_PACKAGE_DIR}")
     target_compile_definitions(samp PRIVATE VOLTS_CEF_AVAILABLE=1)
-    target_link_libraries(samp PRIVATE sampmobilecef)
+    target_link_libraries(samp sampmobilecef)
 endif()
 
 # Set compilation flags
