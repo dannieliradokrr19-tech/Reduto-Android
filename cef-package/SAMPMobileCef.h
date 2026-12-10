@@ -13,7 +13,7 @@
 
 #include <jni.h>
 
-#include "vendor/raknet/RakClientInterface.h"
+#include "../app/src/main/cpp/samp/vendor/raknet/RakClientInterface.h"
 
 namespace cef
 {
