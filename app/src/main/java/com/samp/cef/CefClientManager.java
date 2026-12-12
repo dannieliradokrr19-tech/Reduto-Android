@@ -166,6 +166,7 @@ public void onPageFinished(WebView v, String u) {
                 overlay.addView(browser,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
             }
             browser.loadUrl(url); overlay.setVisibility(View.VISIBLE); setFocusInternal(focus);
+            if (serverNameBrowser != null) overlay.bringChildToFront(serverNameBrowser);
         });
     }
     // Keeps the server branding independent from normal CEF pages (store, inventory, phone).
