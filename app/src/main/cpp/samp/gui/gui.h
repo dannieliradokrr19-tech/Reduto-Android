@@ -84,6 +84,8 @@ public:
     void ShowConnectionLost();
     void HideConnectionLost();
     bool IsConnectionLost() const { return m_bConnectionLost; }
+    void SetInventoryOpen(bool open);
+    bool IsInventoryOpen() const { return m_bInventoryOpen; }
 
     void renderDebug();
     void SetEngine(int engine);
@@ -130,6 +132,7 @@ private:
 	NexionSettingsMenu* m_settingsMenu = nullptr;
 
     bool m_bConnectionLost = false;
+    bool m_bInventoryOpen = false;
     ImVec2 m_connLostBtnMin = ImVec2(0, 0);
     ImVec2 m_connLostBtnMax = ImVec2(0, 0);
 	Label* label;
