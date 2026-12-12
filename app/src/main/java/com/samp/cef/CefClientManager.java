@@ -62,6 +62,8 @@ public final class CefClientManager {
         }
     }
     private WebView browser;
+    // Dedicated transparent WebView for the always-visible server name.
+    private WebView serverNameBrowser;
     private boolean focused;
     private String getOrCreateDeviceToken() {
     SharedPreferences prefs = activity.getSharedPreferences(
@@ -107,6 +109,10 @@ public final class CefClientManager {
     }
     private void open(String url, boolean focus) {
         activity.runOnUiThread(() -> {
+            if (url != null && url.toLowerCase().contains("servername.html")) {
+                openServerName(url);
+                return;
+            }
             // The account/character UI is a full-screen CEF page. The restricted
             // touch area applies only when the browser is showing the phone page.
             String lowerUrl = url == null ? "" : url.toLowerCase();
@@ -162,13 +168,44 @@ public void onPageFinished(WebView v, String u) {
             browser.loadUrl(url); overlay.setVisibility(View.VISIBLE); setFocusInternal(focus);
         });
     }
+    // Keeps the server branding independent from normal CEF pages (store, inventory, phone).
+    private void openServerName(String url) {
+        activity.runOnUiThread(() -> {
+            if (overlay == null) attach();
+            if (serverNameBrowser == null) {
+                serverNameBrowser = new WebView(activity);
+                serverNameBrowser.setBackgroundColor(Color.TRANSPARENT);
+                serverNameBrowser.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+                WebSettings settings = serverNameBrowser.getSettings();
+                settings.setJavaScriptEnabled(false);
+                settings.setDomStorageEnabled(false);
+                serverNameBrowser.setFocusable(false);
+                serverNameBrowser.setFocusableInTouchMode(false);
+                serverNameBrowser.setClickable(false);
+                serverNameBrowser.setLongClickable(false);
+                serverNameBrowser.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public void onPageFinished(WebView view, String loadedUrl) {
+                        nativeBrowserInit(true, -1);
+                    }
+                });
+                overlay.addView(serverNameBrowser,
+                    new FrameLayout.LayoutParams(-1, -1, Gravity.TOP | Gravity.START));
+            }
+            serverNameBrowser.loadUrl(url);
+            serverNameBrowser.setVisibility(View.VISIBLE);
+            overlay.setVisibility(View.VISIBLE);
+            overlay.bringChildToFront(serverNameBrowser);
+        });
+    }
+
     private void setFocusInternal(boolean value) {
         focused=value;
         if(browser!=null) { browser.setFocusable(value); browser.setFocusableInTouchMode(value); browser.setClickable(value); }
     }
-    private void show(){activity.runOnUiThread(()->{if(overlay!=null)overlay.setVisibility(View.VISIBLE);});}
-    private void hide(){activity.runOnUiThread(()->{if(overlay!=null)overlay.setVisibility(View.GONE);});}
-    private void close(){activity.runOnUiThread(()->{if(overlay!=null)overlay.setVisibility(View.GONE);if(browser!=null){overlay.removeView(browser);browser.destroy();browser=null;}});}
+    private void show(){activity.runOnUiThread(()->{if(overlay!=null)overlay.setVisibility(View.VISIBLE);if(browser!=null)browser.setVisibility(View.VISIBLE);if(serverNameBrowser!=null)serverNameBrowser.setVisibility(View.VISIBLE);});}
+    private void hide(){activity.runOnUiThread(()->{if(browser!=null)browser.setVisibility(View.GONE);if(serverNameBrowser!=null)serverNameBrowser.setVisibility(View.GONE);if(overlay!=null)overlay.setVisibility(View.GONE);});}
+    private void close(){activity.runOnUiThread(()->{if(browser!=null){overlay.removeView(browser);browser.destroy();browser=null;}if(serverNameBrowser!=null){serverNameBrowser.setVisibility(View.VISIBLE);}if(overlay!=null)overlay.setVisibility(serverNameBrowser!=null?View.VISIBLE:View.GONE);});}
     private void setUrl(String url){activity.runOnUiThread(()->{
         // RPC de troca de página também precisa atualizar o filtro de toque.
         // O painel da staff pode ser aberto por essa rota depois do celular.
@@ -178,8 +215,8 @@ public void onPageFinished(WebView v, String u) {
         if(browser!=null)browser.loadUrl(url);
     });}
     private void dispatch(String name,String data){activity.runOnUiThread(()->{if(browser!=null){String js="window.dispatchEvent(new CustomEvent("+JSONObject.quote(name)+",{detail:"+JSONObject.quote(data)+"}));";browser.evaluateJavascript(js,null);}});}
-    public void onPause(){hide(); if(browser!=null)browser.onPause();}
-    public void onResume(){if(browser!=null)browser.onResume();}
+    public void onPause(){hide(); if(browser!=null)browser.onPause(); if(serverNameBrowser!=null)serverNameBrowser.onPause();}
+    public void onResume(){if(browser!=null)browser.onResume();if(serverNameBrowser!=null){serverNameBrowser.onResume();serverNameBrowser.setVisibility(View.VISIBLE);if(overlay!=null)overlay.setVisibility(View.VISIBLE);}}
     public void release(){close();instance=null;}
     private final class Bridge {
         @JavascriptInterface public void sendEvent(String name,String data){nativeSendEvent(name==null?"":name,data==null?"":data);}
