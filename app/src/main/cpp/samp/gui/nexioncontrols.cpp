@@ -122,6 +122,7 @@ namespace NexionControls
         std::array<bool, static_cast<size_t>(Action::Count)> g_actionJustPressed{};
 
         bool g_enabled = false;
+        bool g_inventoryOpen = false;
         int g_movePointer = -1;
         int g_lookPointer = -1;
         ImVec2 g_moveCenter(0.0f, 0.0f);
@@ -626,8 +627,15 @@ namespace NexionControls
         }
     }
 
+    void SetInventoryOpen(bool open)
+    {
+        g_inventoryOpen = open;
+        if (open) Reset();
+    }
+
     void Draw(ImDrawList* draw, const ImVec2& displaySize, float scale)
     {
+        if (g_inventoryOpen) return;
         if (!draw || displaySize.x <= 0.0f || displaySize.y <= 0.0f || !pGame) return;
         CPlayerPed* ped = pGame->FindPlayerPed();
         if (!ped) return;
@@ -676,6 +684,11 @@ namespace NexionControls
     bool HandleTouch(int type, int pointerIndex, int x, int y)
     {
         g_nativeCameraEventForwarded = false;
+        if (g_inventoryOpen)
+        {
+            if (type == 1 && pointerIndex >= 0 && pointerIndex < 16) ClearPointer(pointerIndex);
+            return false;
+        }
         if (!g_enabled || pointerIndex < 0 || pointerIndex >= 16) return false;
         // Com o teclado aberto, os controles não interceptam o toque: as teclas
         // cobrem a mesma área dos botões e precisam responder normalmente. No
