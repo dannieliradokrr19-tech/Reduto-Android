@@ -9,6 +9,9 @@ import android.os.Looper;
 import android.view.View;
 import android.view.animation.Animation;
 import android.view.animation.AnimationUtils;
+import android.view.animation.AlphaAnimation;
+import android.view.animation.ScaleAnimation;
+import android.view.animation.AnimationSet;
 import android.widget.ImageButton;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -26,6 +29,8 @@ public class LoadingScreen {
     private View mainLayout;
     private TextView loadingStatusText;
     private TextView musicTitle;
+    private TextView loadingLogo;
+    private View loadingAccent;
     private ImageButton btnPlayPause;
     private ImageButton btnPrev;
     private ImageButton btnNext;
@@ -66,6 +71,8 @@ public class LoadingScreen {
 
         // Initialize views
         loadingStatusText = mainLayout.findViewById(R.id.loadingStatusText);
+        loadingLogo = mainLayout.findViewById(R.id.loadingLogo);
+        loadingAccent = mainLayout.findViewById(R.id.loadingAccent);
         musicTitle = mainLayout.findViewById(R.id.musicTitle);
         btnPlayPause = mainLayout.findViewById(R.id.btnPlayPause);
         btnPrev = mainLayout.findViewById(R.id.btnPrev);
@@ -74,6 +81,35 @@ public class LoadingScreen {
 
         // Setup music controls
         setupMusicControls();
+        setupVisualAnimations();
+    }
+
+    private void setupVisualAnimations() {
+        if (loadingLogo != null) {
+            AnimationSet pulse = new AnimationSet(true);
+            ScaleAnimation scale = new ScaleAnimation(
+                0.97f, 1.03f, 0.97f, 1.03f,
+                Animation.RELATIVE_TO_SELF, 0.5f,
+                Animation.RELATIVE_TO_SELF, 0.5f
+            );
+            scale.setDuration(1800);
+            scale.setRepeatMode(Animation.REVERSE);
+            scale.setRepeatCount(Animation.INFINITE);
+            AlphaAnimation glow = new AlphaAnimation(0.82f, 1.0f);
+            glow.setDuration(1800);
+            glow.setRepeatMode(Animation.REVERSE);
+            glow.setRepeatCount(Animation.INFINITE);
+            pulse.addAnimation(scale);
+            pulse.addAnimation(glow);
+            loadingLogo.startAnimation(pulse);
+        }
+        if (loadingAccent != null) {
+            AlphaAnimation shimmer = new AlphaAnimation(0.35f, 1.0f);
+            shimmer.setDuration(1200);
+            shimmer.setRepeatMode(Animation.REVERSE);
+            shimmer.setRepeatCount(Animation.INFINITE);
+            loadingAccent.startAnimation(shimmer);
+        }
     }
 
     private AudioManager audioManager;
