@@ -11,7 +11,8 @@ extern void AND_TouchEvent_hook(int type, int num, int posX, int posY);
 extern void (*AND_TouchEvent)(int type, int num, int posX, int posY);
 
 void touch_event(int type, int num, int x, int y)
-{AND_TouchEvent_hook(type, num, x, y);
+{
+    AND_TouchEvent_hook(type, num, x, y);
 }
 
 int lastNvEvent;
