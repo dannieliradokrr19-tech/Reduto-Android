@@ -8,12 +8,10 @@
 /* MultiTouch */
 
 extern void AND_TouchEvent_hook(int type, int num, int posX, int posY);
+extern void (*AND_TouchEvent)(int type, int num, int posX, int posY);
 
 void touch_event(int type, int num, int x, int y)
-{
-	// LOGI("touch_event: type %d | num %d | x %d | y %d", type, num, x, y);
-
-	AND_TouchEvent_hook(type, num, x, y);
+{AND_TouchEvent_hook(type, num, x, y);
 }
 
 int lastNvEvent;
@@ -52,11 +50,11 @@ int32_t NVEventGetNextEvent_hook(NVEvent* ev, int waitMSecs)
         {
             if (num == 0 && type != NV_MULTITOUCH_MOVE)
             {
-                ((void(*)(int, int, int posX, int posY))(g_libGTASA + (VER_x32 ? 0x00269740  + 1 : 0x31EC0C)))(type, 0, x1, y1); // AND_TouchEvent
+                touch_event(type, 0, x1, y1);
             }
             else
             {
-                ((void(*)(int, int, int posX, int posY))(g_libGTASA +  (VER_x32 ? 0x00269740  + 1 : 0x31EC0C)))(NV_MULTITOUCH_MOVE, 0, x1, y1); // AND_TouchEvent
+                touch_event(NV_MULTITOUCH_MOVE, 0, x1, y1);
             }
         }
 
@@ -64,22 +62,22 @@ int32_t NVEventGetNextEvent_hook(NVEvent* ev, int waitMSecs)
         {
             if (num == 1 && type != NV_MULTITOUCH_MOVE)
             {
-                ((void(*)(int, int, int posX, int posY))(g_libGTASA +  (VER_x32 ? 0x00269740  + 1 : 0x31EC0C)))(type, 1, x2, y2); // AND_TouchEvent
+                touch_event(type, 1, x2, y2);
             }
             else
             {
-                ((void(*)(int, int, int posX, int posY))(g_libGTASA +  (VER_x32 ? 0x00269740  + 1 : 0x31EC0C)))(NV_MULTITOUCH_MOVE, 1, x2, y2); // AND_TouchEvent
+                touch_event(NV_MULTITOUCH_MOVE, 1, x2, y2);
             }
         }
         if ((x3 || y3) || num == 2)
         {
             if (num == 2 && type != NV_MULTITOUCH_MOVE)
             {
-                ((void(*)(int, int, int posX, int posY))(g_libGTASA +  (VER_x32 ? 0x00269740  + 1 : 0x31EC0C)))(type, 2, x3, y3); // AND_TouchEvent
+                touch_event(type, 2, x3, y3);
             }
             else
             {
-                ((void(*)(int, int, int posX, int posY))(g_libGTASA +  (VER_x32 ? 0x00269740  + 1 : 0x31EC0C)))(NV_MULTITOUCH_MOVE, 2, x3, y3); // AND_TouchEvent
+                touch_event(NV_MULTITOUCH_MOVE, 2, x3, y3);
             }
         }
     }
@@ -93,6 +91,11 @@ int test_pointersLibArray[1000];
 void MultiTouch::initialize()
 {
 	LOGI("Initializing multi touch..");
+
+    // Rota os eventos NVEvent pelo handler da UI, preservando o AND_TouchEvent original.
+    AND_TouchEvent = reinterpret_cast<void (*)(int, int, int, int)>(
+        g_libGTASA + (VER_x32 ? 0x00269740 + 1 : 0x31EC0C)
+    );
 
     // 3 touch begin
     memset(test_pointsArray, 0, 999 * sizeof(int));
