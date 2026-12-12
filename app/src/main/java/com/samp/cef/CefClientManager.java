@@ -175,7 +175,13 @@ public void onPageFinished(WebView v, String u) {
     // Keeps the server branding independent from normal CEF pages (store, inventory, phone).
     private void openServerName(String url) {
         activity.runOnUiThread(() -> {
+            // The server-name HUD is passive: hide any previous full-screen page
+            // and let every gameplay touch pass through to the native game UI.
+            phoneOnlyTouch = false;
+            serverNamePassthrough = true;
+            if (browser != null) browser.setVisibility(View.GONE);
             ensureOverlay();
+            Log.i(TAG, "Abrindo identidade do servidor: " + url);
             if (serverNameBrowser == null) {
                 serverNameBrowser = new WebView(activity);
                 serverNameBrowser.setBackgroundColor(Color.TRANSPARENT);
@@ -216,7 +222,17 @@ public void onPageFinished(WebView v, String u) {
     }
     private void show(){activity.runOnUiThread(()->{if(overlay!=null)overlay.setVisibility(View.VISIBLE);if(browser!=null)browser.setVisibility(View.VISIBLE);if(serverNameBrowser!=null)serverNameBrowser.setVisibility(View.VISIBLE);});}
     private void hide(){activity.runOnUiThread(()->{if(browser!=null)browser.setVisibility(View.GONE);if(serverNameBrowser!=null)serverNameBrowser.setVisibility(View.GONE);if(overlay!=null)overlay.setVisibility(View.GONE);});}
-    private void close(){activity.runOnUiThread(()->{if(browser!=null){overlay.removeView(browser);browser.destroy();browser=null;}if(serverNameBrowser!=null){serverNameBrowser.setVisibility(View.VISIBLE);}if(overlay!=null)overlay.setVisibility(serverNameBrowser!=null?View.VISIBLE:View.GONE);});}
+    private void close(){activity.runOnUiThread(()->{
+        if(browser!=null){overlay.removeView(browser);browser.destroy();browser=null;}
+        if(serverNameBrowser!=null){
+            serverNameBrowser.setVisibility(View.VISIBLE);
+            phoneOnlyTouch=false;
+            serverNamePassthrough=true;
+        } else {
+            serverNamePassthrough=false;
+        }
+        if(overlay!=null)overlay.setVisibility(serverNameBrowser!=null?View.VISIBLE:View.GONE);
+    });}
     private void setUrl(String url){activity.runOnUiThread(()->{
         // RPC de troca de página também precisa atualizar o filtro de toque.
         // O painel da staff pode ser aberto por essa rota depois do celular.
