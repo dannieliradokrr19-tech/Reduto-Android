@@ -11,6 +11,7 @@ namespace NexionControls
     constexpr int kEditorHudElementCount = 2;
 
     // Desenha o joystick virtual, a região de câmera e os botões contextuais.
+    void SetInventoryOpen(bool open);
     void Draw(ImDrawList* draw, const ImVec2& displaySize, float scale);
 
     // Recebe o evento bruto com o índice do ponteiro. Retorna true quando o
