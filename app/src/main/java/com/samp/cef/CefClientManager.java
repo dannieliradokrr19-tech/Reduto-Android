@@ -228,18 +228,58 @@ public void onPageFinished(WebView v, String u) {
         if(browser!=null) { browser.setFocusable(value); browser.setFocusableInTouchMode(value); browser.setClickable(value); }
     }
     private void show(){activity.runOnUiThread(()->{if(overlay!=null)overlay.setVisibility(View.VISIBLE);if(browser!=null)browser.setVisibility(View.VISIBLE);if(serverNameBrowser!=null)serverNameBrowser.setVisibility(View.VISIBLE);});}
-    private void hide(){activity.runOnUiThread(()->{if(browser!=null)browser.setVisibility(View.GONE);if(serverNameBrowser!=null){serverNameBrowser.setVisibility(View.VISIBLE);if(overlay!=null)overlay.setVisibility(View.VISIBLE);}else if(overlay!=null){overlay.setVisibility(View.GONE);}});}
-    private void close(){activity.runOnUiThread(()->{
-        if(browser!=null){overlay.removeView(browser);browser.destroy();browser=null;}
-        if(serverNameBrowser!=null){
-            serverNameBrowser.setVisibility(View.VISIBLE);
-            phoneOnlyTouch=false;
-            serverNamePassthrough=true;
-        } else {
-            serverNamePassthrough=false;
-        }
-        if(overlay!=null)overlay.setVisibility(serverNameBrowser!=null?View.VISIBLE:View.GONE);
-    });}
+    private void hide(){
+        activity.runOnUiThread(() -> {
+            // Fechar/ocultar uma página CEF precisa devolver imediatamente
+            // todos os toques ao jogo, inclusive depois de sair do celular.
+            phoneOnlyTouch = false;
+            serverNamePassthrough = serverNameBrowser != null;
+            setFocusInternal(false);
+
+            if (browser != null) {
+                browser.clearFocus();
+                browser.setVisibility(View.GONE);
+            }
+
+            if (serverNameBrowser != null) {
+                serverNameBrowser.setVisibility(View.VISIBLE);
+                if (overlay != null) {
+                    overlay.setVisibility(View.VISIBLE);
+                    overlay.bringChildToFront(serverNameBrowser);
+                }
+            } else if (overlay != null) {
+                overlay.setVisibility(View.GONE);
+            }
+        });
+    }
+    private void close(){
+        activity.runOnUiThread(() -> {
+            // Limpar foco e filtros antes de destruir a página interativa.
+            phoneOnlyTouch = false;
+            setFocusInternal(false);
+
+            if (browser != null) {
+                browser.clearFocus();
+                if (overlay != null) overlay.removeView(browser);
+                browser.destroy();
+                browser = null;
+            }
+
+            serverNamePassthrough = serverNameBrowser != null;
+            if (serverNameBrowser != null) {
+                serverNameBrowser.setVisibility(View.VISIBLE);
+            }
+
+            if (overlay != null) {
+                if (serverNameBrowser != null) {
+                    overlay.setVisibility(View.VISIBLE);
+                    overlay.bringChildToFront(serverNameBrowser);
+                } else {
+                    overlay.setVisibility(View.GONE);
+                }
+            }
+        });
+    }
     private void setUrl(String url){activity.runOnUiThread(()->{
         // RPC de troca de página também precisa atualizar o filtro de toque.
         // O painel da staff pode ser aberto por essa rota depois do celular.
