@@ -190,8 +190,15 @@ public void onPageFinished(WebView v, String u) {
                         nativeBrowserInit(true, -1);
                     }
                 });
-                overlay.addView(serverNameBrowser,
-                    new FrameLayout.LayoutParams(-1, -1, Gravity.TOP | Gravity.START));
+                // Keep this transparent branding WebView limited to the top strip.
+                // A full-screen WebView layered above the game can swallow taps on the action wheel.
+                int topStripHeight = (int) (56 * activity.getResources().getDisplayMetrics().density + 0.5f);
+                FrameLayout.LayoutParams nameParams = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    topStripHeight,
+                    Gravity.TOP | Gravity.CENTER_HORIZONTAL
+                );
+                overlay.addView(serverNameBrowser, nameParams);
             }
             serverNameBrowser.loadUrl(url);
             serverNameBrowser.setVisibility(View.VISIBLE);
