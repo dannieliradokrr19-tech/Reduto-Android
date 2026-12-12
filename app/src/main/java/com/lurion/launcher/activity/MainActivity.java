@@ -749,8 +749,8 @@ public class MainActivity extends AppCompatActivity {
         // Endereço atual do servidor Volts RP na CoalByte.
         // Atualiza somente host e port, preservando as demais configurações.
         try {
-            writeIniValue(settingsFile, "client", "host", "188.165.254.26");
-            writeIniValue(settingsFile, "client", "port", "27109");
+            writeIniValue(settingsFile, "client", "host", "179.61.185.227");
+            writeIniValue(settingsFile, "client", "port", "7043");
         } catch (Exception e) {
             e.printStackTrace();
         }
