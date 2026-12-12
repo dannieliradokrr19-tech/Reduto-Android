@@ -168,8 +168,15 @@ public void onPageFinished(WebView v, String u) {
                 });
                 overlay.addView(browser,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
             }
-            browser.loadUrl(url); overlay.setVisibility(View.VISIBLE); setFocusInternal(focus);
-            if (serverNameBrowser != null) overlay.bringChildToFront(serverNameBrowser);
+            // Uma página interativa precisa ficar acima do HUD passivo do nome.
+            // Caso contrário, o WebView do servername cobre inventário/loja e recebe
+            // a camada visual, deixando apenas os efeitos colaterais do RPC visíveis.
+            if (serverNameBrowser != null) serverNameBrowser.setVisibility(View.GONE);
+            browser.loadUrl(url);
+            browser.setVisibility(View.VISIBLE);
+            overlay.setVisibility(View.VISIBLE);
+            overlay.bringChildToFront(browser);
+            setFocusInternal(focus);
         });
     }
     // Keeps the server branding independent from normal CEF pages (store, inventory, phone).
@@ -239,7 +246,12 @@ public void onPageFinished(WebView v, String u) {
         String lowerUrl = url == null ? "" : url.toLowerCase();
         phoneOnlyTouch = lowerUrl.contains("celular.html");
         serverNamePassthrough = lowerUrl.contains("servername.html");
-        if(browser!=null)browser.loadUrl(url);
+        if (browser != null) {
+            if (serverNameBrowser != null) serverNameBrowser.setVisibility(View.GONE);
+            browser.setVisibility(View.VISIBLE);
+            browser.loadUrl(url);
+            if (overlay != null) overlay.bringChildToFront(browser);
+        }
     });}
     private void dispatch(String name,String data){activity.runOnUiThread(()->{if(browser!=null){String js="window.dispatchEvent(new CustomEvent("+JSONObject.quote(name)+",{detail:"+JSONObject.quote(data)+"}));";browser.evaluateJavascript(js,null);}});}
     public void onPause(){hide(); if(browser!=null)browser.onPause(); if(serverNameBrowser!=null)serverNameBrowser.onPause();}
