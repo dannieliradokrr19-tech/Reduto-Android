@@ -926,6 +926,9 @@ void AND_TouchEvent_hook(int type, int num, int posX, int posY)
             return;
         }
 
+        const bool actionWheelWasOpen =
+            pUI->buttonpanel() && pUI->buttonpanel()->wheelOpen();
+
         switch (type)
         {
             case 2: // push
@@ -939,6 +942,15 @@ void AND_TouchEvent_hook(int type, int num, int posX, int posY)
             case 1: // pop
                 pUI->touchEvent(ImVec2(posX, posY), TouchType::pop);
                 break;
+        }
+
+        const bool actionWheelIsOpen =
+            pUI->buttonpanel() && pUI->buttonpanel()->wheelOpen();
+
+        if (actionWheelWasOpen || actionWheelIsOpen)
+        {
+            AND_TouchEvent(1, 0, 0, 0);
+            return;
         }
 
         if (pUI->keyboard()->visible() || pUI->dialog()->visible()) {
