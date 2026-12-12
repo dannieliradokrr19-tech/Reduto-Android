@@ -25,6 +25,8 @@ public final class CefClientManager {
     private FrameLayout overlay;
     // Login/account pages need full-screen touch; only the phone page is touch-limited.
     private volatile boolean phoneOnlyTouch;
+    // A pure HUD page must never intercept gameplay touches.
+    private volatile boolean serverNamePassthrough;
 
     // The CEF page is full-screen, but only the phone at the lower-right
     // should receive touch input. Let the game receive all other touches.
@@ -36,6 +38,10 @@ public final class CefClientManager {
         @Override
         public boolean dispatchTouchEvent(MotionEvent event) {
             int action = event.getActionMasked();
+            if (serverNamePassthrough) {
+                phoneGesture = false;
+                return false;
+            }
             if (!phoneOnlyTouch) {
                 phoneGesture = false;
                 return super.dispatchTouchEvent(event);
@@ -103,7 +109,9 @@ public final class CefClientManager {
         activity.runOnUiThread(() -> {
             // The account/character UI is a full-screen CEF page. The restricted
             // touch area applies only when the browser is showing the phone page.
-            phoneOnlyTouch = url != null && url.toLowerCase().contains("celular.html");
+            String lowerUrl = url == null ? "" : url.toLowerCase();
+            phoneOnlyTouch = lowerUrl.contains("celular.html");
+            serverNamePassthrough = lowerUrl.contains("servername.html");
             if(overlay==null) attach();
             if(browser==null) {
                 browser=new WebView(activity);
@@ -164,7 +172,9 @@ public void onPageFinished(WebView v, String u) {
     private void setUrl(String url){activity.runOnUiThread(()->{
         // RPC de troca de página também precisa atualizar o filtro de toque.
         // O painel da staff pode ser aberto por essa rota depois do celular.
-        phoneOnlyTouch = url != null && url.toLowerCase().contains("celular.html");
+        String lowerUrl = url == null ? "" : url.toLowerCase();
+        phoneOnlyTouch = lowerUrl.contains("celular.html");
+        serverNamePassthrough = lowerUrl.contains("servername.html");
         if(browser!=null)browser.loadUrl(url);
     });}
     private void dispatch(String name,String data){activity.runOnUiThread(()->{if(browser!=null){String js="window.dispatchEvent(new CustomEvent("+JSONObject.quote(name)+",{detail:"+JSONObject.quote(data)+"}));";browser.evaluateJavascript(js,null);}});}
