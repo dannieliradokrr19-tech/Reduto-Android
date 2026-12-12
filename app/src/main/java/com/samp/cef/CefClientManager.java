@@ -199,13 +199,13 @@ public void onPageFinished(WebView v, String u) {
                         nativeBrowserInit(true, -1);
                     }
                 });
-                // Keep this transparent branding WebView limited to the top strip.
-                // A full-screen WebView layered above the game can swallow taps on the action wheel.
-                int topStripHeight = (int) (64 * activity.getResources().getDisplayMetrics().density + 0.5f);
+                // Use the same full-screen viewport reference as inventory/phone.
+                // PhoneTouchOverlay returns false while serverNamePassthrough is true,
+                // so the transparent HUD does not consume gameplay touches.
                 FrameLayout.LayoutParams nameParams = new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
-                    topStripHeight,
-                    Gravity.TOP | Gravity.CENTER_HORIZONTAL
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    Gravity.TOP | Gravity.START
                 );
                 overlay.addView(serverNameBrowser, nameParams);
             }
