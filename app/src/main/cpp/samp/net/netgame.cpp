@@ -363,6 +363,12 @@ void CNetGame::Packet_CustomRPC(Packet *p) {
     bs.Read(rpcID);
 
     switch (rpcID) {
+        case 100: {
+            uint8_t inventoryOpen = 0;
+            if (bs.Read(inventoryOpen) && pUI)
+                pUI->SetInventoryOpen(inventoryOpen != 0);
+            break;
+        }
         case 99: {
             FLog("RPC_CHECK_CASH");
             uint8_t bLen, bLen1;
