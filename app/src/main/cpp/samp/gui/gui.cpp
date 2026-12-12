@@ -32,6 +32,19 @@ extern UI* pUI;
 extern CGame* pGame;
 extern CJavaWrapper* pJavaWrapper;
 //RwTexture* logo = nullptr;
+void UI::SetInventoryOpen(bool open)
+{
+    m_bInventoryOpen = open;
+    NexionControls::SetInventoryOpen(open);
+    if (m_buttonPanel)
+    {
+        bool active = pNetGame && pNetGame->GetPlayerPool() &&
+            pNetGame->GetPlayerPool()->GetLocalPlayer() &&
+            pNetGame->GetPlayerPool()->GetLocalPlayer()->m_bIsActive;
+        m_buttonPanel->setVisible(active && !open);
+    }
+}
+
 UI::UI(const ImVec2& display_size, const std::string& font_path)
         : Widget(), ImGuiWrapper(display_size, font_path)
 {
@@ -139,8 +152,9 @@ void UI::render()
             NexionControls::SyncPadState();
         else
             NexionControls::Reset();
-        if(m_buttonPanel->visible() != isPlayerActive)
-            m_buttonPanel->setVisible(isPlayerActive);
+        const bool showSidePanel = isPlayerActive && !m_bInventoryOpen;
+        if(m_buttonPanel->visible() != showSidePanel)
+            m_buttonPanel->setVisible(showSidePanel);
 
         // Todas as preferências devem entrar em vigor antes de o jogador ver o
         // HUD. O menu permanece fechado; esta chamada ocorre uma vez por sessão
@@ -677,7 +691,8 @@ namespace
         if (scale <= 0.0f) return;
 
         ImDrawList* draw = ImGui::GetBackgroundDrawList();
-        NexionMiniMap::Draw(draw, io.DisplaySize, scale);
+        if (!pUI->IsInventoryOpen())
+            NexionMiniMap::Draw(draw, io.DisplaySize, scale);
 
         // O mapa grande abre em modo limpo: o próprio minimapa já desenhou a
         // cartografia e o botão Fechar; as cápsulas e status não devem sobrepor o mapa.
