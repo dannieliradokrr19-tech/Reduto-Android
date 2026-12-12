@@ -221,7 +221,7 @@ public void onPageFinished(WebView v, String u) {
         if(browser!=null) { browser.setFocusable(value); browser.setFocusableInTouchMode(value); browser.setClickable(value); }
     }
     private void show(){activity.runOnUiThread(()->{if(overlay!=null)overlay.setVisibility(View.VISIBLE);if(browser!=null)browser.setVisibility(View.VISIBLE);if(serverNameBrowser!=null)serverNameBrowser.setVisibility(View.VISIBLE);});}
-    private void hide(){activity.runOnUiThread(()->{if(browser!=null)browser.setVisibility(View.GONE);if(serverNameBrowser!=null)serverNameBrowser.setVisibility(View.GONE);if(overlay!=null)overlay.setVisibility(View.GONE);});}
+    private void hide(){activity.runOnUiThread(()->{if(browser!=null)browser.setVisibility(View.GONE);if(serverNameBrowser!=null){serverNameBrowser.setVisibility(View.VISIBLE);if(overlay!=null)overlay.setVisibility(View.VISIBLE);}else if(overlay!=null){overlay.setVisibility(View.GONE);}});}
     private void close(){activity.runOnUiThread(()->{
         if(browser!=null){overlay.removeView(browser);browser.destroy();browser=null;}
         if(serverNameBrowser!=null){
