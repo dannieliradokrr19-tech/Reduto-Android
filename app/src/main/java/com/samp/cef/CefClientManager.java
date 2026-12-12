@@ -97,15 +97,18 @@ public final class CefClientManager {
 
     static { try { System.loadLibrary("samp"); } catch (UnsatisfiedLinkError e) { Log.e(TAG,"samp native library not loaded",e); } }
     public CefClientManager(Activity activity) { this.activity=activity; instance=this; }
+    private void ensureOverlay() {
+        if (overlay != null) return;
+        View decor=activity.getWindow().getDecorView();
+        if (!(decor instanceof ViewGroup)) { Log.e(TAG,"Window decor is not a ViewGroup"); return; }
+        overlay=new PhoneTouchOverlay(activity);
+        overlay.setBackgroundColor(Color.TRANSPARENT);
+        ((ViewGroup)decor).addView(overlay,new ViewGroup.LayoutParams(-1,-1));
+        overlay.setVisibility(View.GONE);
+    }
+
     public void attach() {
-        activity.runOnUiThread(() -> {
-            if (overlay != null) return;
-            View decor=activity.getWindow().getDecorView();
-            if (!(decor instanceof ViewGroup)) { Log.e(TAG,"Window decor is not a ViewGroup"); return; }
-            overlay=new PhoneTouchOverlay(activity); overlay.setBackgroundColor(Color.TRANSPARENT);
-            ((ViewGroup)decor).addView(overlay,new ViewGroup.LayoutParams(-1,-1));
-            overlay.setVisibility(View.GONE);
-        });
+        activity.runOnUiThread(() -> ensureOverlay());
     }
     private void open(String url, boolean focus) {
         activity.runOnUiThread(() -> {
@@ -118,7 +121,7 @@ public final class CefClientManager {
             String lowerUrl = url == null ? "" : url.toLowerCase();
             phoneOnlyTouch = lowerUrl.contains("celular.html");
             serverNamePassthrough = lowerUrl.contains("servername.html");
-            if(overlay==null) attach();
+            ensureOverlay();
             if(browser==null) {
                 browser=new WebView(activity);
                 browser.setBackgroundColor(Color.TRANSPARENT);
@@ -172,7 +175,7 @@ public void onPageFinished(WebView v, String u) {
     // Keeps the server branding independent from normal CEF pages (store, inventory, phone).
     private void openServerName(String url) {
         activity.runOnUiThread(() -> {
-            if (overlay == null) attach();
+            ensureOverlay();
             if (serverNameBrowser == null) {
                 serverNameBrowser = new WebView(activity);
                 serverNameBrowser.setBackgroundColor(Color.TRANSPARENT);
@@ -192,7 +195,7 @@ public void onPageFinished(WebView v, String u) {
                 });
                 // Keep this transparent branding WebView limited to the top strip.
                 // A full-screen WebView layered above the game can swallow taps on the action wheel.
-                int topStripHeight = (int) (56 * activity.getResources().getDisplayMetrics().density + 0.5f);
+                int topStripHeight = (int) (64 * activity.getResources().getDisplayMetrics().density + 0.5f);
                 FrameLayout.LayoutParams nameParams = new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     topStripHeight,
